@@ -932,7 +932,7 @@ function renderConvites() {
     return "<tr><td>" + dmy(String(cv.created_at).slice(0, 10)) + "</td><td><b>" + esc(c ? c.responsavel : (cv.nome_ref || "(sem identificação)")) + "</b>" + (c ? "<span class='mini'>Aluno(a): " + esc(c.aluno) + " · nº " + esc(c.codigo) + "</span>" : (cv.nome_ref ? "" : "")) + "</td>" +
       "<td>" + (pk ? "Pequeno Aprendiz " + esc(pk[0]) : "<span class='mini' style='display:inline'>definido pelo contratante</span>") + (h ? "<span class='mini'>" + esc(nomeHor(h)) + "</span>" : cv.horario_escola ? "<span class='mini'>horário definido pela contratada</span>" : "") + "</td>" +
       "<td><span class='st " + st[0] + "'>" + st[1] + "</span></td><td>" + (usado ? dmy(String(cv.usado_em).slice(0, 10)) + "<span class='mini'>preenchido</span>" : dmy(String(cv.expira).slice(0, 10))) + "</td>" +
-      "<td style='white-space:nowrap'>" + (usado ? (cv.contrato_id ? "<button class='b3 sm' data-det='" + cv.contrato_id + "'>Abrir contrato</button>" : "") :
+      "<td style='white-space:nowrap'>" + (usado ? (cv.contrato_id ? "<button class='b3 sm' data-det='" + cv.contrato_id + "'>Abrir contrato</button>" : "") + (ME.papel == "superadmin" ? " <button class='b4 sm' data-cvexc='" + (cv.contrato_id || "") + "' data-cvid='" + cv.id + "'>Excluir</button>" : "") :
         (!venc ? "<button class='b3 sm' data-cvcop='" + cv.token + "'>Copiar link</button> <button class='b5 sm' data-cvwa='" + cv.token + "'>WhatsApp</button> <button class='b3 sm' data-cvab='" + cv.token + "'>Abrir neste aparelho</button> " : "") + "<button class='b4 sm' data-cvdel='" + cv.id + "'>Excluir</button>") + "</td></tr>";
   }).join("") : "<tr><td colspan='6' class='vazio'>Nenhuma solicitação. Clique em \"Nova solicitação de preenchimento\".</td></tr>";
 }
@@ -946,6 +946,14 @@ q("#v-autop").addEventListener("click", async function (e) {
     if (b.dataset.cvcop) return copiar(linkConvite(b.dataset.cvcop));
     if (b.dataset.cvwa) return wa("", textoConvite(linkConvite(b.dataset.cvwa)));
     if (b.dataset.cvab) return window.open(linkConvite(b.dataset.cvab), "_blank");
+    if (b.dataset.cvexc !== undefined) {
+      var cx = contrato(b.dataset.cvexc);
+      if (!cx) { if (!confirm("Excluir esta solicitação?")) return; var r3 = await sb.from("convites").delete().eq("id", b.dataset.cvid); if (r3.error) throw r3.error; return recarregar(); }
+      if (!confirm("Excluir definitivamente o contrato nº " + cx.codigo + " (" + (cx.aluno || "") + ")?\n\nSerão apagados o contrato, as assinaturas, as parcelas, a frequência, os comunicados e o histórico dele, além desta solicitação. Esta ação não pode ser desfeita. O registro da exclusão fica na auditoria.")) return;
+      if (prompt("Para confirmar, digite EXCLUIR") !== "EXCLUIR") return toast("Exclusão cancelada.");
+      var rx = await sb.rpc("excluir_contrato", { p_id: cx.id }); if (rx.error) throw rx.error;
+      await recarregar(); return toast("Contrato nº " + rx.data.codigo + " excluído." + (rx.data.asaas_pendentes ? " Atenção: havia " + rx.data.asaas_pendentes + " cobrança(s) pendente(s) no Asaas. Cancele-as no painel do Asaas." : ""), 9000);
+    }
     if (b.dataset.cvdel) { if (!confirm("Excluir esta solicitação? O link deixa de funcionar.")) return; var r2 = await sb.from("convites").delete().eq("id", b.dataset.cvdel); if (r2.error) throw r2.error; return recarregar(); }
   } catch (er) { erro(er); }
 });
