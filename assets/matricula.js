@@ -66,7 +66,7 @@
 
   q("#enviar").onclick = async function () {
     var d = dados();
-    if (p.disabled) d.pacote = p.value; if (q("#horario_id").disabled) d.horario_id = q("#horario_id").value;
+    if (p.disabled) d.pacote = p.value; var hx = q("#horario_id"); if (hx && hx.disabled) d.horario_id = hx.value;
     var falta = conferirObrigatorios(f, obg());
     if (falta.length) return toast("Preencha os campos obrigatórios: " + falta.slice(0, 5).join(", ") + (falta.length > 5 ? " e mais " + (falta.length - 5) : "") + ".", 7000);
     if (!CC.cpfValido(d.c1_cpf)) return toast("Confira o CPF: o número não é válido.");
