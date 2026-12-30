@@ -404,8 +404,8 @@ function renderAvisoEdicao() {
   var a = q("#aviso-edicao");
   if (!EDIT) { a.style.display = "none"; ["bs", "be"].forEach(function (i) { q("#" + i).disabled = false; }); return; }
   var bloqueado = EDIT.status != "rascunho";
-  a.style.display = "block"; a.innerHTML = bloqueado ? "<b>Contrato nº " + esc(EDIT.codigo) + " (" + situacao(EDIT)[1] + ")</b>: depois de enviado, o texto fica travado. Para alterar, abra o contrato e use \"Voltar para rascunho\" (só antes de todas as assinaturas). Para trocar de pacote após a assinatura, use o termo aditivo."
-    : "Editando o rascunho nº <b>" + esc(EDIT.codigo) + "</b>.";
+  a.style.display = "block"; a.innerHTML = (EDIT.origem == "link" && !bloqueado ? "<b>Contrato preenchido pelo contratante.</b> Você pode corrigir os dados como administrador. Cada alteração fica registrada na auditoria, com usuário, data e aparelho. Depois de salvar, envie para assinatura de novo. " : "") + (bloqueado ? "<b>Contrato nº " + esc(EDIT.codigo) + " (" + situacao(EDIT)[1] + ")</b>: depois de enviado, o texto fica travado. Para alterar, abra o contrato e use \"Voltar para rascunho\" (só antes de todas as assinaturas). Para trocar de pacote após a assinatura, use o termo aditivo."
+    : "Editando o rascunho nº <b>" + esc(EDIT.codigo) + "</b>.");
   ["bs", "be"].forEach(function (i) { q("#" + i).disabled = bloqueado; });
 }
 async function salvarContrato(completo) {
@@ -467,12 +467,13 @@ async function abrirDetalhe(id) {
   var adit = c.tipo == "aditivo" || c.tipo == "rescisao", pai = adit ? contrato(c.pai_id) : null;
   var s = situacao(c), a = assDe(id), ps = adit ? [] : parcDe(id), d = c.dados || {}, hoje = hojeISO();
   var ev = (await sb.from("eventos").select("tipo,detalhe,ip,created_at").eq("contrato_id", id).order("created_at", { ascending: false }).limit(40)).data || [];
+  var audc = ME.full ? ((await sb.from("auditoria").select("em,email,tabela,operacao,mudancas").eq("registro_id", id).order("em", { ascending: false }).limit(40)).data || []) : [];
   var com = (pode("financeiro") || pode("frequencia")) ? ((await sb.from("comunicados").select("id,tipo,titulo,referencia,token,enviado_em,canal,aberto_em,created_at,resumo").eq("contrato_id", id).order("created_at", { ascending: false })).data || []) : [];
   var atrasadas = ps.filter(function (p) { return p.status == "pendente" && p.vencimento < hoje; });
   var A = [];
   if (c.status == "rascunho") A.push("<button class='b1 sm' data-a='editar'>Editar dados</button>", "<button class='b2 sm' data-a='enviar'>Enviar para assinatura</button>");
   if (c.status == "rascunho" && ME.full) A.push("<button class='b6 sm' data-a='texto'>Editar texto do " + tituloDoc(c) + "</button>");
-  if (c.status == "enviado" && ME.full && !adit && !a.some(function (x) { return x.papel != "contratada"; })) A.push("<button class='b6 sm' data-a='editar-env'>Editar contrato</button>");
+  if (c.status == "enviado" && ME.full && !adit) A.push("<button class='b6 sm' data-a='editar-env'>Editar contrato</button>");
   if ((c.status == "rascunho" || c.status == "enviado") && ME.full) A.push("<button class='b1 sm' data-a='presencial'>Registrar assinatura presencial</button>");
   if (c.status != "rascunho" && !adit) A.push("<button class='b3 sm' data-a='verdados'>Ver dados</button>");
   if (c.status == "enviado") A.push("<button class='b5 sm' data-a='wa'>Enviar link pelo WhatsApp</button>", "<button class='b3 sm' data-a='copiar'>Copiar link</button>", "<button class='b3 sm' data-a='codigo'>Código do responsável</button>");
@@ -523,6 +524,7 @@ async function abrirDetalhe(id) {
     "<h4>Assinaturas</h4><ul class='lista'>" + sig + "</ul>" +
     (c.status == "assinado" ? "<p class='sub' style='margin-top:8px'>Verificação: <a href='" + esc(urlVerificar(c.codigo)) + "' target='_blank'>" + esc(urlVerificar(c.codigo)) + "</a></p><div class='code'>Hash do conjunto assinado: " + esc(c.hash_final) + "</div>" : "") +
     adsH + cob + comH +
+    (audc.length ? "<details><summary>Alterações registradas na auditoria (" + audc.length + ")</summary><ul class='lista'>" + audc.map(function (x) { return "<li style='display:block'><span class='mini' style='display:inline'>" + esc(dataHora(x.em).replace(" (horário de Brasília)", "")) + " · " + esc(x.email || "Sistema") + " · " + esc((AREA[x.tabela] || x.tabela) + ": " + (ACAO[x.operacao] || x.operacao)) + "</span><div style='font-size:12.5px;margin-top:3px'>" + mudancasHTML(x.mudancas, 12) + "</div></li>"; }).join("") + "</ul></details>" : "") +
     "<details><summary>Histórico</summary><ul class='lista'>" + ev.map(function (e) { return "<li><span>" + esc(rotuloEvento(e)) + "</span><span class='mini'>" + esc(dataHora(e.created_at)) + (e.ip ? " · IP " + esc(e.ip) : "") + "</span></li>"; }).join("") + "</ul></details>");
   q("#modal-box").dataset.id = id;
   var hs = q("#det-h"); if (hs) hs.onchange = async function () { var r = await sb.from("contratos").update({ horario_id: hs.value || null }).eq("id", id); if (r.error) return erro(r.error); toast("Horário atualizado."); recarregar(); };
@@ -551,7 +553,11 @@ q("#modal-box").addEventListener("click", async function (e) {
     if (a == "editar") { fecharModal(); return editar(id); }
     if (a == "verdados") { fecharModal(); EDIT = c; carregarForm(d); f.elements["horario_id"].value = c.horario_id || ""; return mostrar("novo"); }
     if (a == "texto") return editorTexto({ titulo: "Texto do " + tituloDoc(c) + " nº " + c.codigo, html: c.documento || "", salvar: async function (h) { var r = await sb.from("contratos").update({ documento: h, dados: Object.assign({}, d, { "#texto_manual": true }) }).eq("id", id); if (r.error) throw r.error; await recarregar(); abrirDetalhe(id); toast("Texto do contrato salvo."); } });
-    if (a == "editar-env") { if (!confirm("Para editar, o contrato volta para rascunho e o link enviado deixa de funcionar. Depois de salvar, envie o novo link. Continuar?")) return; await api("voltar_rascunho", { id: id }); await recarregar(); fecharModal(); return editar(id); }
+    if (a == "editar-env") {
+      var jaAss = assDe(id).filter(function (x) { return x.papel != "contratada"; }).length;
+      if (!confirm((c.origem == "link" ? "Este contrato foi preenchido pelo contratante. " : "") + (jaAss ? "O contratante já assinou: ao editar, essa assinatura é anulada e o contrato precisa ser assinado de novo. " : "") + "O contrato volta para rascunho, o link atual deixa de funcionar e todas as alterações ficam registradas na auditoria. Continuar?")) return;
+      await api("voltar_rascunho", { id: id }); await recarregar(); fecharModal(); return editar(id);
+    }
     if (a == "presencial") { if (c.status == "rascunho" && !(d.c1_cpf && d.al_nome && d.pacote !== "")) { fecharModal(); editar(id); return toast("Complete os dados obrigatórios antes de registrar a assinatura."); } return formPresencial(id); }
     if (a == "enviar") { if (!confirm("Enviar para assinatura? Depois disso o texto fica travado.")) return; await api("enviar", { id: id }); await recarregar(); return abrirDetalhe(id); }
     if (a == "wa" || a == "copiar") {

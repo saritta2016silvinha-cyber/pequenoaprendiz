@@ -280,7 +280,17 @@ function renderLucro() {
 }
 
 // ===================== auditoria =====================
-var AREA = { contratos: "Contratos", parcelas: "Parcelas", despesas: "Despesas", admins: "Usuários", config: "Configurações", config_publica: "Preferências", horarios: "Horários", pre_matriculas: "Pré-matrículas", convites: "Solicitações", comunicados: "Comunicados", modelos: "Modelo do contrato" };
+var ROTULO_CAMPO = { "dados.c1_nome": "Nome do contratante", "dados.c1_cpf": "CPF", "dados.c1_tel": "Telefone", "dados.c1_email": "E-mail", "dados.c1_end": "Endereço", "dados.al_nome": "Nome do aluno", "dados.al_nasc": "Nascimento do aluno", "dados.pacote": "Pacote", "dados.nparc": "Nº de parcelas", "dados.diavenc": "Dia do pagamento", "dados.horario_id": "Horário", status: "Situação", horario_id: "Horário", valor_total: "Valor total" };
+function mudancasHTML(m, max) {
+  m = m || {}; var ks = Object.keys(m).filter(function (k) { return k != "id" && k != "token" && k != "documento_hash"; });
+  return ks.slice(0, max).map(function (k) {
+    var v2 = m[k], t;
+    if (v2 && typeof v2 == "object" && ("de" in v2 || "para" in v2)) t = "<s style='color:#999'>" + esc(String(v2.de || "vazio").slice(0, 60)) + "</s> &#8594; " + esc(String(v2.para || "vazio").slice(0, 60));
+    else { v2 = v2 == null ? "vazio" : typeof v2 == "object" ? "(dados)" : String(v2); t = esc(v2.length > 60 ? v2.slice(0, 60) + "..." : v2); }
+    return "<b>" + esc(ROTULO_CAMPO[k] || k) + "</b>: " + t;
+  }).join("<br>") + (ks.length > max ? "<br><span class='mini' style='display:inline'>e mais " + (ks.length - max) + " campo(s)</span>" : "");
+}
+var AREA = { assinaturas: "Assinaturas", contratos: "Contratos", parcelas: "Parcelas", despesas: "Despesas", admins: "Usuários", config: "Configurações", config_publica: "Preferências", horarios: "Horários", pre_matriculas: "Pré-matrículas", convites: "Solicitações", comunicados: "Comunicados", modelos: "Modelo do contrato" };
 var ACAO = { insert: "Criou", update: "Alterou", delete: "Excluiu" };
 var AUD = [];
 function aparelho(ua) {
@@ -296,7 +306,7 @@ async function carregarAuditoria() {
   if (de) qq = qq.gte("em", de + "T00:00:00-03:00"); if (ate) qq = qq.lte("em", ate + "T23:59:59-03:00");
   var r = await qq; if (r.error) return erro(r.error); AUD = r.data || [];
   q("#t-aud").innerHTML = AUD.length ? AUD.map(function (a) {
-    var m = a.mudancas || {}, itens = Object.keys(m).filter(function (k) { return k != "id"; }).slice(0, 6).map(function (k) { var v2 = m[k]; v2 = v2 == null ? "vazio" : typeof v2 == "object" ? "(dados)" : String(v2); return "<b>" + esc(k) + "</b>: " + esc(v2.length > 60 ? v2.slice(0, 60) + "..." : v2); }).join("<br>");
+    var itens = mudancasHTML(a.mudancas, 6);
     return "<tr><td style='white-space:nowrap'>" + dataHora(a.em).replace(" (horário de Brasília)", "") + "</td><td>" + (a.email ? esc(a.email) : "<span class='mini' style='display:inline'>Sistema</span>") + "</td><td>" + esc(AREA[a.tabela] || a.tabela) + "</td><td><span class='st " + (a.operacao == "delete" ? "venc" : a.operacao == "insert" ? "ok" : "az") + "'>" + (ACAO[a.operacao] || a.operacao) + "</span></td><td style='font-size:12px;max-width:420px'>" + itens + "</td><td style='font-size:12px'>" + esc(aparelho(a.user_agent)) + (a.ip ? "<span class='mini'>IP " + esc(a.ip) + "</span>" : "") + "</td></tr>";
   }).join("") : "<tr><td colspan='6' class='vazio'>Nenhum registro neste filtro.</td></tr>";
 }
