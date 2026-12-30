@@ -414,6 +414,7 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
     const c = CC.calc(d, { fixo: true });
     if (!c) throw new Err("Escolha o pacote.");
     if (c.forma === "parc" && c.mf > 11) throw new Err("As parcelas não podem passar de dezembro: escolha um mês inicial mais cedo ou menos parcelas.");
+    if (c.forma === "parc" && Math.abs(c.dif) >= 0.01) throw new Err("O valor não divide igualmente nesse número de parcelas: escolha outro.");
     const { count: nh } = await db.from("horarios").select("id", { count: "exact", head: true }).eq("ativo", true);
     let lotado = false;
     if ((nh || 0) > 0) {
@@ -516,6 +517,41 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
       imagem: img, imagem_hash: await sha256(img), documento_hash: c.documento_hash });
     if (error) throw new Err(error.code === "23505" ? "A contratada já assinou este documento." : error.message);
     await evento(c.id, "assinatura", { papel: "contratada", por: a.email }, ip);
+    return await finalizar(c, ip);
+  },
+  async assinar_presencial(b, req) {
+    const a = await adminTotal(req);
+    const ip = ipOf(req);
+    let c = await contratoPor("id", b.id);
+    if (!["rascunho", "enviado"].includes(c.status)) throw new Err("Só contratos em rascunho ou aguardando assinatura podem receber assinatura presencial.");
+    if (!c.documento || c.documento.length < 200) throw new Err("Salve o contrato antes de registrar a assinatura.");
+    if (!digits(c.dados?.c1_cpf)) throw new Err("Informe o CPF do Contratante 1.");
+    const img = String(b.imagem || "");
+    if (img && (!/^data:image\/(png|jpeg);base64,/.test(img) || img.length > 900_000)) throw new Err("Imagem inválida ou muito grande (use uma foto de até 600 KB).");
+    const data = /^\d{4}-\d{2}-\d{2}$/.test(String(b.data || "")) ? String(b.data) : hoje();
+    if (c.status === "rascunho") {
+      const token = rand(24), documento_hash = await sha256(c.documento);
+      await db.from("contratos").update({ status: "enviado", token, documento_hash, token_expira: new Date(Date.now() + 30 * 86400_000).toISOString() }).eq("id", c.id);
+      c = await contratoPor("id", c.id);
+    }
+    const { data: ja } = await db.from("assinaturas").select("papel").eq("contrato_id", c.id);
+    const feitos = new Set((ja || []).map((x: any) => x.papel));
+    const k = await cfg(["contratada_nome", "contratada_cpf"]);
+    const metodo = `Assinatura física (presencial), em via de papel, em ${CC.dmy(data)}; registrada no sistema por ${a.nome || a.email} (${a.email})` + (img ? "; imagem da via assinada anexada" : "");
+    const imagem_hash = await sha256(img);
+    const rows = papeisNecessarios(c).filter((p) => !feitos.has(p)).map((p) => {
+      const s = p === "contratada" ? { nome: k.contratada_nome || "Sara Raquel de Lima Rozendo", cpf: k.contratada_cpf || "136.213.074-51", email: null } : signatario(c, p)!;
+      return { contrato_id: c.id, papel: p, nome: s.nome, cpf: fmtCpf(s.cpf || ""), email: s.email || null, metodo, ip, user_agent: (req.headers.get("user-agent") || "").slice(0, 300), imagem: img, imagem_hash, documento_hash: c.documento_hash };
+    });
+    if (!rows.length) throw new Err("Todas as partes já assinaram.");
+    const { error } = await db.from("assinaturas").insert(rows);
+    if (error) throw new Err(error.message);
+    await evento(c.id, "assinatura_presencial", { por: a.email, data, papeis: rows.map((r) => r.papel) }, ip);
+    if (c.tipo === "contrato") {
+      const kk = await cfg(["asaas_key"]);
+      const { count: np } = await db.from("parcelas").select("id", { count: "exact", head: true }).eq("contrato_id", c.id);
+      if (kk.asaas_key && !np) { try { await gerarCobrancas(c, "automático (assinatura presencial)", ip); } catch (e) { await evento(c.id, "erro_asaas", { msg: String(e) }, ip); } }
+    }
     return await finalizar(c, ip);
   },
   async otp_admin(b, req) {

@@ -36,7 +36,7 @@ var IC = {
 function ic(n) { return "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='" + IC[n] + "'/></svg>"; }
 
 // ===================== estado e permissões =====================
-var ME = null, CFG = {}, VIEW = "painel", EDIT = null;
+var BODY = MODELO.body, BODY_VER = MODELO.versao, ME = null, CFG = {}, VIEW = "painel", EDIT = null;
 var DB = { contratos: [], ass: [], parcelas: [], horarios: [], ocup: {}, pre: [], conv: [], alunos: [] };
 var NOME_PAPEL = { superadmin: "Administrador do sistema", admin: "Administrador", professor: "Professor(a)" };
 var PERMS = [["contratos", "Contratos e matrículas", "Ver, criar e enviar contratos, termos aditivos e links de matrícula"],
@@ -176,9 +176,14 @@ async function entrar(me) {
   q("#u-av").textContent = (me.nome || me.email || "?").trim().charAt(0).toUpperCase();
   montarMenu();
   try { CFG = me.full ? await api("cfg_get") : await api("cfg_publica"); window.APP_URL = CFG.app_url || location.origin; } catch (e) { }
-  if (me.full) publicarModelo();
+  if (me.full) await publicarModelo();
+  await carregarModelo();
   await recarregar(); mostrar(location.hash.slice(1) || "painel");
 }
+async function carregarModelo() {
+  try { var r = await sb.from("modelos").select("versao,body").order("created_at", { ascending: false }).limit(1); if (r.data && r.data.length && typeof r.data[0].body == "string" && r.data[0].body.length > 100) { BODY = r.data[0].body; BODY_VER = r.data[0].versao; } } catch (e) { }
+}
+function modeloProprio() { return BODY !== MODELO.body; }
 async function publicarModelo() {
   try {
     var r = await sb.from("modelos").select("versao").eq("versao", MODELO.versao).limit(1);
@@ -330,13 +335,15 @@ function formDados() { var o = {}; [].forEach.call(f.elements, function (e) { if
 function carregarForm(o) { f.reset(); q("#rl_mesmo").checked = true; q("#nparc").value = 12; q("#diavenc").value = 10; [].forEach.call(f.elements, function (e) { if (e.type == "checkbox") { if (("#" + e.id) in o) e.checked = o["#" + e.id]; } else if (e.name && (e.name in o)) e.value = o[e.name]; }); resumo(); }
 function calc() { return CC.calc(formDados()); }
 function valores() { return CC.valores(formDados()); }
-function nomeArq() { return "Contrato_2027_" + slug(v("al_nome") || "aluno"); }
+function tituloArq(aluno) { return "Contrato 2027 - " + (String(aluno || "").trim() || "aluno"); }
+function nomeArq() { return tituloArq(v("al_nome")); }
 function resumo() {
   var c = calc(), el = q("#resumo"), vista = v("forma") == "vista";
   qa(".pv").forEach(function (e) { e.style.display = vista ? "" : "none"; });
   qa(".pp").forEach(function (e) { e.style.display = vista ? "none" : ""; });
   qa(".rl").forEach(function (e) { e.style.display = q("#rl_mesmo").checked ? "none" : ""; });
   var sd = q("#s_saudavel").checked; qa("input.sau").forEach(function (e) { e.disabled = sd; e.placeholder = sd ? (e.name == "s_medc" ? "Nenhum" : "Nenhuma") : ""; });
+  marcarObrigatorios(f, obgPainel());
   if (!c) { el.textContent = "Selecione o pacote."; return; }
   var t = "<b>Pequeno Aprendiz " + c.pk[0] + "</b>: total R$ " + brl(c.total) + " (" + CC.extenso(c.total) + "). ";
   if (c.forma == "vista") t += "Pagamento à vista.";
@@ -353,13 +360,20 @@ function resumo() {
 }
 f.addEventListener("input", resumo);
 f.addEventListener("change", function (e) { if (e.target.id == "pacote") { var c = PACOTES[+e.target.value]; if (c) q("#vtotal").value = brl(c[3]); } resumo(); });
+function obgPainel() { return listaObrigatorios(f, { horario: DB.horarios.some(function (h) { return h.ativo; }), data: true }); }
+function checarCompleto() {
+  var falta = conferirObrigatorios(f, obgPainel());
+  if (falta.length) { toast("Preencha os campos obrigatórios: " + falta.slice(0, 6).join(", ") + (falta.length > 6 ? " e mais " + (falta.length - 6) : "") + ".", 7000); return false; }
+  if (v("c2_nome") && !CC.cpfValido(v("c2_cpf"))) { toast("O CPF do Contratante 2 não é válido."); return false; }
+  return true;
+}
 function checar() {
   var c = calc(), falta = [];
   if (!v("c1_nome")) falta.push("nome do Contratante 1"); if (!v("al_nome")) falta.push("nome do aluno"); if (!c) falta.push("pacote");
   if (c && c.forma != "vista" && c.mf > 11) { toast("As parcelas passam de dezembro: ajuste o mês da 1ª parcela."); return false; }
   if (c && c.forma != "vista" && Math.abs(c.dif) >= 0.01) { toast("O valor total não divide igualmente nas parcelas: ajuste o total ou o nº de parcelas."); return false; }
   if (v("c1_cpf") && !CC.cpfValido(v("c1_cpf"))) { toast("O CPF do Contratante 1 não é válido."); return false; }
-  if (falta.length) toast("Atenção, campos em branco: " + falta.join(", ") + ".");
+  if (!v("c1_nome") && !v("al_nome")) { toast("Informe pelo menos o nome do responsável ou do aluno para salvar."); return false; }
   return true;
 }
 function novoContrato() { EDIT = null; carregarForm({}); q("#dt_ass").value = hojeISO(); f.elements["c1_cep"].value = "56670-000"; f.elements["c1_cid"].value = "Betânia/PE"; f.elements["c1_nac"].value = "brasileira"; preencherHorarios(); resumo(); }
@@ -372,9 +386,11 @@ function renderAvisoEdicao() {
     : "Editando o rascunho nº <b>" + esc(EDIT.codigo) + "</b>.";
   ["bs", "be"].forEach(function (i) { q("#" + i).disabled = bloqueado; });
 }
-async function salvarContrato() {
+async function salvarContrato(completo) {
   if (!checar()) return null;
-  var c = calc(), doc = CC.renderizar(MODELO.body, formDados());
+  if (completo && !checarCompleto()) return null;
+  if (EDIT && EDIT.dados && EDIT.dados["#texto_manual"] && !confirm("Este contrato tem o texto editado à mão. Salvar o formulário gera o texto de novo a partir do modelo e descarta essa edição. Continuar?")) return null;
+  var c = calc(), doc = CC.renderizar(BODY, formDados());
   var rec = { aluno: v("al_nome"), responsavel: v("c1_nome"), responsavel_cpf: v("c1_cpf"), responsavel_email: v("c1_email"), responsavel_tel: v("c1_tel"),
     responsavel2: v("c2_nome") || null, responsavel2_cpf: v("c2_cpf") || null, responsavel2_email: v("c2_email") || null,
     pacote: c ? "Pequeno Aprendiz " + c.pk[0] : null, valor_total: c ? c.total : null, forma: c ? c.forma : null, n_parcelas: c ? c.n : null, valor_parcela: c ? c.parc : null,
@@ -385,14 +401,25 @@ async function salvarContrato() {
 }
 q("#bs").onclick = async function () { var c = await salvarContrato(); if (c) toast("Rascunho salvo (nº " + c.codigo + ")."); };
 q("#be").onclick = async function () {
-  if (!v("c1_cpf")) return toast("Informe o CPF do Contratante 1: ele é usado para confirmar a assinatura.");
-  var c = await salvarContrato(); if (!c) return;
+  if (!checarCompleto()) return;
+  var c = await salvarContrato(true); if (!c) return;
   try { await api("enviar", { id: c.id }); await recarregar(); EDIT = contrato(c.id); abrirDetalhe(c.id); toast("Contrato pronto para assinatura. Envie o link ao responsável."); } catch (e) { erro(e); }
 };
+q("#bpres").onclick = async function () {
+  if (!ME.full) return toast("Somente administradores registram assinatura presencial.");
+  if (!checarCompleto()) return;
+  var c = await salvarContrato(true); if (!c) return;
+  formPresencial(c.id);
+};
 q("#bw").onclick = function () { if (checar()) gerarWord(valores(), nomeArq()); };
-q("#bp").onclick = function () { if (!checar()) return; imprimir(documentoHTML(CC.renderizar(MODELO.body, formDados()), { titulo: nomeArq() }), nomeArq()); toast("Na janela de impressão, escolha \"Salvar como PDF\"."); };
+q("#bp").onclick = function () { if (!checar()) return; imprimir(documentoHTML(CC.renderizar(BODY, formDados()), { titulo: nomeArq() }), nomeArq()); toast("Na janela de impressão, escolha \"Salvar como PDF\"."); };
 q("#bn-limpar").onclick = function () { if (confirm("Limpar o formulário e começar um contrato novo?")) { novoContrato(); renderAvisoEdicao(); q("#titulo").textContent = "Novo contrato"; } };
-function gerarWord(V, nome) {
+function wordHTML(html, nome) {
+  var doc = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>" + esc(nome) + "</title><style>@page{size:8.5in 11in;margin:0.6in 0.6in 0.6in 0.6in}body{font-family:Arial;font-size:12pt}" + DOC_CSS + "</style></head><body><p style='text-align:center'><img src='" + MODELO.logo + "' width='64'></p>" + html + "</body></html>";
+  baixar(nome + ".doc", new Blob(["\ufeff" + doc], { type: "application/msword" })); toast("Arquivo Word gerado.");
+}
+function gerarWord(V, nome, html) {
+  if (html || modeloProprio()) return wordHTML(html || CC.fill(BODY, V, htmlEsc), nome);
   JSZip.loadAsync(MODELO.docx, { base64: true, createFolders: false }).then(function (z) {
     return z.file("word/document.xml").async("string").then(function (x) {
       z.file("word/document.xml", CC.fill(x, V, xmlEsc), { createFolders: false });
@@ -421,7 +448,10 @@ async function abrirDetalhe(id) {
   var com = (pode("financeiro") || pode("frequencia")) ? ((await sb.from("comunicados").select("id,tipo,titulo,referencia,token,enviado_em,canal,aberto_em,created_at,resumo").eq("contrato_id", id).order("created_at", { ascending: false })).data || []) : [];
   var atrasadas = ps.filter(function (p) { return p.status == "pendente" && p.vencimento < hoje; });
   var A = [];
-  if (c.status == "rascunho") A.push("<button class='b1 sm' data-a='editar'>Editar</button>", "<button class='b2 sm' data-a='enviar'>Enviar para assinatura</button>");
+  if (c.status == "rascunho") A.push("<button class='b1 sm' data-a='editar'>Editar dados</button>", "<button class='b2 sm' data-a='enviar'>Enviar para assinatura</button>");
+  if (c.status == "rascunho" && ME.full) A.push("<button class='b6 sm' data-a='texto'>Editar texto do " + tituloDoc(c) + "</button>");
+  if (c.status == "enviado" && ME.full && !adit && !a.some(function (x) { return x.papel != "contratada"; })) A.push("<button class='b6 sm' data-a='editar-env'>Editar contrato</button>");
+  if ((c.status == "rascunho" || c.status == "enviado") && ME.full) A.push("<button class='b1 sm' data-a='presencial'>Registrar assinatura presencial</button>");
   if (c.status != "rascunho" && !adit) A.push("<button class='b3 sm' data-a='verdados'>Ver dados</button>");
   if (c.status == "enviado") A.push("<button class='b5 sm' data-a='wa'>Enviar link pelo WhatsApp</button>", "<button class='b3 sm' data-a='copiar'>Copiar link</button>", "<button class='b3 sm' data-a='codigo'>Código do responsável</button>");
   if (c.status == "enviado" && ME.full && !a.some(function (x) { return x.papel == "contratada"; })) A.push("<button class='b1 sm' data-a='contratada'>Assinar como contratada</button>");
@@ -479,7 +509,7 @@ function rotuloEvento(e) {
     preenchido_pelo_cliente: "Preenchido pelo responsável no link de matrícula", criado_da_prematricula: "Criado a partir da pré-matrícula", aditivo_criado: "Termo aditivo criado (" + (d.para || "") + ")",
     aditivo_aplicado: "Termo aditivo aplicado: " + (d.pacote || "") + " (" + (d.parcelas || 0) + " parcela(s) recalculada(s))", notificacao_criada: "Notificação de débito gerada (R$ " + brl(d.total) + ")",
     comunicado_enviado: (d.tipo == "notificacao" ? "Notificação" : "Relatório de frequência") + " enviado(a) por " + (d.canal == "email" ? "e-mail" : "WhatsApp"),
-    comunicado_aberto: "Responsável abriu: " + (d.titulo || "") };
+    comunicado_aberto: "Responsável abriu: " + (d.titulo || ""), assinatura_presencial: "Assinatura presencial registrada (" + (d.papeis || []).map(function (p) { return PAPEL[p]; }).join(", ") + ") por " + (d.por || "") };
   return m[e.tipo] || e.tipo;
 }
 
@@ -494,6 +524,9 @@ q("#modal-box").addEventListener("click", async function (e) {
     var d = c.dados || {};
     if (a == "editar") { fecharModal(); return editar(id); }
     if (a == "verdados") { fecharModal(); EDIT = c; carregarForm(d); f.elements["horario_id"].value = c.horario_id || ""; return mostrar("novo"); }
+    if (a == "texto") return editorTexto({ titulo: "Texto do " + tituloDoc(c) + " nº " + c.codigo, html: c.documento || "", salvar: async function (h) { var r = await sb.from("contratos").update({ documento: h, dados: Object.assign({}, d, { "#texto_manual": true }) }).eq("id", id); if (r.error) throw r.error; await recarregar(); abrirDetalhe(id); toast("Texto do contrato salvo."); } });
+    if (a == "editar-env") { if (!confirm("Para editar, o contrato volta para rascunho e o link enviado deixa de funcionar. Depois de salvar, envie o novo link. Continuar?")) return; await api("voltar_rascunho", { id: id }); await recarregar(); fecharModal(); return editar(id); }
+    if (a == "presencial") { if (c.status == "rascunho" && !(d.c1_cpf && d.al_nome && d.pacote !== "")) { fecharModal(); editar(id); return toast("Complete os dados obrigatórios antes de registrar a assinatura."); } return formPresencial(id); }
     if (a == "enviar") { if (!confirm("Enviar para assinatura? Depois disso o texto fica travado.")) return; await api("enviar", { id: id }); await recarregar(); return abrirDetalhe(id); }
     if (a == "wa" || a == "copiar") {
       var url = linkAssinatura(c);
@@ -516,8 +549,8 @@ q("#modal-box").addEventListener("click", async function (e) {
         : "<div class='resumo'>Nenhum código ativo. O código é criado quando o responsável clica em \"Receber código\" na página de assinatura.</div>"; return;
     }
     if (a == "contratada") return assinarContratada(id);
-    if (a == "word") return gerarWord(CC.valores(d), "Contrato_2027_" + slug(c.aluno));
-    if (a == "pdf") return imprimir(documentoHTML(CC.renderizar(MODELO.body, d), { titulo: "Contrato_" + slug(c.aluno) }), "Contrato_" + slug(c.aluno));
+    if (a == "word") return gerarWord(CC.valores(d), tituloArq(c.aluno), d["#texto_manual"] || c.status != "rascunho" ? c.documento : null);
+    if (a == "pdf") return imprimir(documentoHTML(c.documento || CC.renderizar(BODY, d), { titulo: tituloArq(c.aluno) }), tituloArq(c.aluno));
     if (a == "pdfass") return pdfAssinado(id);
     if (a == "rascunho") {
       if (c.tipo == "aditivo") { if (!confirm("Cancelar este termo aditivo? O link deixa de funcionar.")) return; }
@@ -568,7 +601,7 @@ function assinarContratada(id) {
 async function pdfAssinado(id) {
   var r = await sb.from("contratos").select("codigo,tipo,status,aluno,documento,documento_hash,hash_final,assinado_em").eq("id", id).single(); if (r.error) return erro(r.error);
   var a = (await sb.from("assinaturas").select("*").eq("contrato_id", id)).data || [];
-  var ad = r.data.tipo == "aditivo", t = (ad ? "Termo_aditivo_" : "Contrato_") + slug(r.data.aluno) + (r.data.status == "assinado" ? "_assinado" : "");
+  var ad = r.data.tipo == "aditivo", t = (ad ? "Termo aditivo - " : "Contrato 2027 - ") + (r.data.aluno || "") + (r.data.status == "assinado" ? " (assinado)" : "");
   imprimir(documentoHTML(r.data.documento, { titulo: t, codigo: r.data.codigo, rotulo: ad ? "Termo aditivo" : "Contrato", manifesto: manifestoHTML(r.data, a) }), t);
   toast("Na janela de impressão, escolha \"Salvar como PDF\".");
 }
@@ -682,7 +715,7 @@ q("#fin-csv").onclick = function () {
   baixar("Financeiro_2027_" + hojeISO() + ".csv", "\ufeff" + lin.map(function (l) { return l.join(";"); }).join("\r\n"), "text/csv;charset=utf-8");
 };
 q("#fin-pdf").onclick = function () {
-  var css = "@page{size:A4;margin:12mm}body{font-family:Arial,sans-serif;font-size:11pt}table{width:100%;border-collapse:collapse;margin-top:8pt}td,th{border:0.6pt solid #999;padding:4pt 6pt;text-align:right}td:first-child,th:first-child{text-align:left;text-transform:capitalize}th{background:#EDE7F6}.top{display:flex;gap:10pt;align-items:center}.top img{height:0.55in}h1{font-size:14pt;margin:0}";
+  var css = "@page{size:A4;margin:0}body{font-family:Arial,sans-serif;font-size:11pt;padding:12mm}table{width:100%;border-collapse:collapse;margin-top:8pt}td,th{border:0.6pt solid #999;padding:4pt 6pt;text-align:right}td:first-child,th:first-child{text-align:left;text-transform:capitalize}th{background:#EDE7F6}.top{display:flex;gap:10pt;align-items:center}.top img{height:0.55in}h1{font-size:14pt;margin:0}";
   imprimir("<!DOCTYPE html><html lang='pt-BR'><head><meta charset='utf-8'><title>Financeiro</title><style>" + css + "</style></head><body><div class='top'><img src='" + MODELO.logo + "'><div><h1>Relatório financeiro 2027</h1><div>Espaço Pequeno Aprendiz · emitido em " + dmy(hojeISO()) + "</div></div></div><table>" + q("#fin-tab").innerHTML + "</table></body></html>", "Relatorio_financeiro_2027");
 };
 
@@ -696,12 +729,12 @@ function listaResponsaveis() {
 q("#b-lista").onclick = listaResponsaveis;
 q("#b-lista-branco").onclick = function () { var linhas = ""; for (var i = 1; i <= 45; i++) linhas += "<tr><td class='n'>" + i + "</td><td></td><td class='v'>R$</td><td class='ck'>[&nbsp;&nbsp;&nbsp;]</td></tr>"; imprimir(listaHTML(linhas, "Data: ____/____/________", 14.6), "Lista_responsaveis_em_branco"); };
 function listaHTML(linhas, sub, h) {
-  var css = "@page{size:A4;margin:9mm 12mm 9mm}body{font-family:Arial,Helvetica,sans-serif;font-size:11pt;color:#000;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
-    ".top{display:flex;align-items:center;gap:10pt;margin-bottom:6pt}.top img{height:0.55in}h1{font-size:14pt;margin:0}.sub{font-size:9.5pt;color:#444;margin:2pt 0 0}" +
+  var css = "@page{size:A4;margin:0}body{font-family:Arial,Helvetica,sans-serif;font-size:11pt;color:#000;margin:0;padding:0 12mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+    ".top{display:flex;align-items:center;gap:10pt;margin:9mm 0 6pt}th.sp,td.sp{height:9mm;border:0!important;background:none!important;padding:0}.top img{height:0.55in}h1{font-size:14pt;margin:0}.sub{font-size:9.5pt;color:#444;margin:2pt 0 0}" +
     "table{width:100%;border-collapse:collapse}thead{display:table-header-group}th{background:#EDE7F6;border:0.6pt solid #808080;padding:3pt 5pt;font-size:10.5pt}" +
     "td{border:0.6pt solid #808080;padding:0 5pt;height:" + h + "pt}tr{break-inside:avoid}td.n{width:24pt;text-align:center;font-size:10pt}td.v{width:105pt;color:#333}td.ck,th.ck{width:48pt;text-align:center;letter-spacing:1pt}td span{display:block;font-size:9pt;color:#444}";
   return "<!DOCTYPE html><html lang='pt-BR'><head><meta charset='utf-8'><title>Lista</title><style>" + css + "</style></head><body><div class='top'><img src='" + MODELO.logo + "'><div><h1>Lista de responsáveis · Contratos 2027</h1><p class='sub'>Espaço Pequeno Aprendiz · " + esc(sub) + "</p></div></div>" +
-    "<table><thead><tr><th>Nº</th><th style='text-align:left'>Nome do responsável</th><th style='text-align:left'>Valor</th><th class='ck'>Check</th></tr></thead><tbody>" + linhas + "</tbody></table></body></html>";
+    "<table><thead><tr><th class='sp' colspan='4'></th></tr><tr><th>Nº</th><th style='text-align:left'>Nome do responsável</th><th style='text-align:left'>Valor</th><th class='ck'>Check</th></tr></thead><tfoot><tr><td class='sp' colspan='4'></td></tr></tfoot><tbody>" + linhas + "</tbody></table></body></html>";
 }
 q("#b-csv").onclick = function () {
   var cab = ["Contrato", "Situação", "Aluno", "Responsável", "CPF", "Telefone", "E-mail", "Horário", "Pacote", "Valor total", "Pagamento", "Data do contrato", "Assinado em", "1ª parcela paga", "Parcelas pagas", "Valor recebido", "Anexos", "Via entregue", "Observações"];
@@ -859,7 +892,7 @@ function relatorioFreq(a, mes) {
 q("#t-fm").addEventListener("click", async function (e) {
   var b = e.target.closest("[data-fm]"); if (!b) return; var cid = b.closest("tr").dataset.c, a = DB.alunos.filter(function (x) { return x.contrato_id == cid; })[0], mes = q("#fm-mes").value;
   var html = relatorioFreq(a, mes);
-  if (b.dataset.fm == "ver") return imprimir(documentoHTML(html, { titulo: "Frequencia_" + slug(a.aluno) + "_" + mes }), "Frequencia_" + slug(a.aluno) + "_" + mes);
+  if (b.dataset.fm == "ver") return imprimir(documentoHTML(html, { titulo: "Frequência " + nomeMes(mes) + " - " + a.aluno }), "Frequência " + nomeMes(mes) + " - " + a.aluno);
   try {
     b.disabled = true;
     var t = totais(cid), r = await api("comunicado_criar", { tipo: "frequencia", contrato_id: cid, titulo: "Relatório de frequência · " + nomeMes(mes), referencia: mes, documento: html, resumo: t });
@@ -964,7 +997,7 @@ async function carregarConfig() {
     q("#c-smtp-user").value = c.smtp_user; q("#c-smtp-ok").innerHTML = c.smtp_pass_ok ? "<span class='ok-txt'>(configurada)</span>" : "<span class='erro-txt'>(não configurada)</span>";
     q("#c-smtp-nome").value = c.smtp_nome; q("#c-app-url").value = c.app_url || location.origin; q("#c-ct-nome").value = c.contratada_nome; q("#c-ct-cpf").value = c.contratada_cpf;
     var m = await sb.from("modelos").select("versao,created_at").order("created_at", { ascending: false }).limit(1);
-    q("#c-modelo").innerHTML = m.data && m.data.length ? "Modelo de contrato publicado para o link de matrícula: versão <b>" + esc(m.data[0].versao) + "</b>." : "<span class='erro-txt'>O modelo de contrato ainda não foi publicado (recarregue a página).</span>";
+    q("#c-modelo").innerHTML = m.data && m.data.length ? "Modelo de contrato em uso (painel e link de matrícula): versão <b>" + esc(m.data[0].versao) + "</b>" + (modeloProprio() ? ", com texto editado no sistema." : ", texto original.") : "<span class='erro-txt'>O modelo de contrato ainda não foi publicado (recarregue a página).</span>";
     if (!c.app_url) q("#c-modelo").innerHTML += " <b class='erro-txt'>Salve o endereço do sistema para os links funcionarem.</b>";
   } catch (e) { erro(e); }
 }
@@ -976,6 +1009,81 @@ q("#c-salvar").onclick = async function () {
   } catch (e) { erro(e); }
 };
 q("#c-smtp-teste").onclick = async function () { try { await api("smtp_teste", {}); toast("E-mail de teste enviado para o seu e-mail de login."); } catch (e) { erro(e); } };
+
+// ===================== assinatura presencial =====================
+function formPresencial(id) {
+  var c = contrato(id), d = c.dados || {}, feitos = assDe(id).map(function (x) { return x.papel; });
+  var falt = papeis(c).filter(function (p) { return feitos.indexOf(p) < 0; });
+  var nomeP = function (p) { return p == "contratante1" ? d.c1_nome : p == "contratante2" ? d.c2_nome : (CFG.contratada_nome || "Sara Raquel de Lima Rozendo"); };
+  abrirModal("<h3>Assinatura presencial</h3><p class='sub'>Use quando as partes assinaram a via impressa na escola. O sistema registra a assinatura física, trava o texto e gera o código de verificação.</p>" +
+    "<div class='g'><div><label>Data em que a via foi assinada</label><input type='date' id='pr-data' value='" + hojeISO() + "'></div>" +
+    "<div><label>Foto ou digitalização da página de assinaturas (opcional)</label><input type='file' id='pr-img' accept='image/*' capture='environment'></div></div>" +
+    "<div class='chk' style='margin-top:12px;flex-direction:column;align-items:flex-start'>" + falt.map(function (p) { return "<label><input type='checkbox' class='pr-p' checked disabled>" + PAPEL[p] + ": " + esc(nomeP(p) || "") + "</label>"; }).join("") +
+    "<label style='margin-top:6px'><input type='checkbox' id='pr-ok'>Confirmo que as pessoas acima assinaram a via em papel deste contrato e que ela está arquivada na escola.</label></div>" +
+    "<div class='aviso'>Imprima o contrato pelo botão PDF antes, colha as assinaturas (e das testemunhas, se houver) e guarde a via original. Depois de registrado, o texto não pode mais ser alterado.</div>" +
+    "<div class='acoes'><button class='b3' data-fechar>Cancelar</button><button class='b3' id='pr-pdf'>Imprimir a via para assinar</button><button class='b1' id='pr-go'>Registrar assinatura presencial</button></div>", true);
+  q("#pr-pdf").onclick = function () { imprimir(documentoHTML(c.documento || CC.renderizar(BODY, d), { titulo: tituloArq(c.aluno) }), tituloArq(c.aluno)); };
+  q("#pr-go").onclick = async function () {
+    if (!q("#pr-ok").checked) return toast("Marque a confirmação para continuar.");
+    var b = this; b.disabled = true;
+    try {
+      var img = await imagemReduzida(q("#pr-img").files[0]);
+      var r = await api("assinar_presencial", { id: id, data: q("#pr-data").value, imagem: img });
+      await recarregar(); EDIT = null; abrirDetalhe(id);
+      toast(r.status == "assinado" ? "Contrato registrado como assinado presencialmente." + (CFG.asaas_key_ok ? " As cobranças foram geradas no Asaas." : "") : "Assinatura registrada.");
+    } catch (e) { b.disabled = false; erro(e); }
+  };
+}
+function imagemReduzida(file) {
+  return new Promise(function (ok, falha) {
+    if (!file) return ok("");
+    var fr = new FileReader(); fr.onerror = falha;
+    fr.onload = function () { var im = new Image(); im.onerror = function () { falha(new Error("Não foi possível ler a imagem.")); };
+      im.onload = function () { var k = Math.min(1, 1400 / Math.max(im.width, im.height)), cv = document.createElement("canvas"); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+        var x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height);
+        var qd = 0.75, out = cv.toDataURL("image/jpeg", qd); while (out.length > 850000 && qd > 0.3) { qd -= 0.1; out = cv.toDataURL("image/jpeg", qd); } ok(out); };
+      im.src = fr.result; };
+    fr.readAsDataURL(file);
+  });
+}
+
+// ===================== editor de texto (contrato e modelo) =====================
+var CAMPOS = { C1_NOME: "Nome do contratante 1", C1_CPF: "CPF do contratante 1", C1_RG: "RG do contratante 1", C1_QUALIF: "Qualificação do contratante 1", C1_END: "Endereço do contratante 1", C1_TEL: "Telefone do contratante 1", C1_EMAIL: "E-mail do contratante 1",
+  C2_NOME: "Nome do contratante 2", C2_CPF: "CPF do contratante 2", AL_NOME: "Nome do aluno", AL_NASC: "Nascimento do aluno", AL_ANO: "Ano escolar", AL_ESCOLA: "Escola regular", PACOTE: "Nome do pacote", VTOTAL: "Valor total", VEXT: "Valor por extenso",
+  NPARC: "Nº de parcelas", VPARC: "Valor da parcela", DIAVENC: "Dia do vencimento", MES_INI: "Mês da 1ª parcela", MES_FIM: "Mês da última parcela", DIA: "Dia da assinatura", MES: "Mês da assinatura", ANO: "Ano da assinatura", RL_NOME: "Responsável legal", RL_CPF: "CPF do responsável legal" };
+function editorTexto(o) {
+  var campos = (MODELO.body.match(/\[\[([A-Z0-9_]+)\]\]/g) || []).map(function (t) { return t.slice(2, -2); }).filter(function (t, i, l) { return l.indexOf(t) == i; });
+  abrirModal("<div style='display:flex;justify-content:space-between;align-items:center;gap:10px'><h3>" + esc(o.titulo) + "</h3><span><button class='b3 sm' data-fechar>Cancelar</button> <button class='b1 sm' id='ed-ok'>Salvar texto</button></span></div>" +
+    (o.aviso ? "<div class='aviso'>" + o.aviso + "</div>" : "<p class='sub'>Clique no texto para editar. Use a barra para formatar. As mudanças valem só para este documento.</p>") +
+    "<div class='editor-tb'><button type='button' data-cmd='bold'><b>N</b></button><button type='button' data-cmd='italic'><i>I</i></button><button type='button' data-cmd='underline'><u>S</u></button>" +
+    "<button type='button' data-cmd='justifyFull'>Justificar</button><button type='button' data-cmd='justifyCenter'>Centralizar</button><button type='button' data-cmd='insertParagraph'>Novo parágrafo</button><button type='button' data-cmd='removeFormat'>Limpar formato</button>" +
+    "<button type='button' data-cmd='undo'>Desfazer</button><button type='button' data-cmd='redo'>Refazer</button>" +
+    (o.campos ? "<select id='ed-campo'><option value=''>Inserir campo automático...</option>" + campos.map(function (t) { return "<option value='" + t + "'>" + esc(CAMPOS[t] || t) + "</option>"; }).join("") + "</select>" : "") + "</div>" +
+    "<div class='editor' id='ed' contenteditable='true' spellcheck='true'></div>", false);
+  q("#modal-box").classList.add("largo");
+  var ed = q("#ed"); ed.innerHTML = o.html;
+  q(".editor-tb").addEventListener("mousedown", function (e) { if (e.target.closest("button")) e.preventDefault(); });
+  q(".editor-tb").addEventListener("click", function (e) { var b = e.target.closest("[data-cmd]"); if (!b) return; ed.focus(); document.execCommand(b.dataset.cmd, false, null); });
+  ed.addEventListener("paste", function (e) { e.preventDefault(); var t = (e.clipboardData || window.clipboardData).getData("text/plain"); document.execCommand("insertText", false, t); });
+  var sel = q("#ed-campo"); if (sel) sel.onchange = function () { if (!sel.value) return; ed.focus(); document.execCommand("insertText", false, "[[" + sel.value + "]]"); sel.value = ""; };
+  q("#ed-ok").onclick = async function () { var b = this; b.disabled = true; try { await o.salvar(limparHTML(ed.innerHTML)); } catch (e) { b.disabled = false; erro(e); } };
+}
+q("#c-modelo-ed").onclick = function () {
+  editorTexto({ titulo: "Modelo do contrato (versão " + BODY_VER + ")", html: BODY, campos: true,
+    aviso: "Este é o modelo usado em todos os contratos novos, inclusive no link de matrícula. Os trechos entre [[ ]] são preenchidos automaticamente: não apague esses códigos. Contratos já enviados ou assinados não mudam.",
+    salvar: async function (h) {
+      var faltam = ["C1_NOME", "C1_CPF", "AL_NOME", "VTOTAL", "PACOTE"].filter(function (t) { return h.indexOf("[[" + t + "]]") < 0; });
+      if (faltam.length && !confirm("O novo texto não tem os campos " + faltam.map(function (t) { return CAMPOS[t] || t; }).join(", ") + ". Salvar mesmo assim?")) return;
+      var ver = "editado-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+      var r = await sb.from("modelos").insert({ versao: ver, body: h }); if (r.error) throw r.error;
+      await carregarModelo(); fecharModal(); carregarConfig(); toast("Modelo salvo (versão " + ver + "). Os próximos contratos usam o novo texto.");
+    } });
+};
+q("#c-modelo-rest").onclick = async function () {
+  if (!confirm("Voltar ao texto original do contrato para os próximos contratos?")) return;
+  var r = await sb.from("modelos").insert({ versao: MODELO.versao + "-r" + Date.now().toString(36), body: MODELO.body }); if (r.error) return erro(r.error);
+  await carregarModelo(); carregarConfig(); toast("Modelo original restaurado.");
+};
 
 novoContrato();
 iniciar();

@@ -28,10 +28,10 @@ var DOC_CSS = ".hg{display:inline-block;text-indent:0}table.t td p{margin:0!impo
   "p{orphans:2;widows:2}.keep{break-after:avoid;page-break-after:avoid}" +
   "table.t{border-collapse:collapse;table-layout:fixed;margin:2pt 0 4pt;break-inside:auto}table.t td{border:0.5pt solid #808080;padding:1pt 4pt;vertical-align:middle;word-wrap:break-word;height:15pt}" +
   "table.t tr{break-inside:avoid}table.sig{border-collapse:collapse;margin-top:4pt}table.sig td{vertical-align:top;padding:0 4pt;break-inside:avoid}.pb{break-after:page}";
-var PRINT_CSS = DOC_CSS + "@page{size:Letter;margin:0.3in 0.55in 0.6in 0.55in}" +
-  "body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.08;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
-  "table.page{width:100%;border-collapse:collapse}table.page>thead td{text-align:center;padding-bottom:6pt}table.page>thead img{height:0.66in}" +
-  "table.page>tfoot td{height:0.32in}.rodape{position:fixed;bottom:0;left:0;right:0;text-align:center;font-size:8pt;color:#444;border-top:0.5pt solid #bbb;padding-top:2pt}" +
+var PRINT_CSS = DOC_CSS + "@page{size:Letter;margin:0}" +
+  "body{margin:0;padding:0 0.55in;font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.08;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+  "table.page{width:100%;border-collapse:collapse}table.page>thead td{text-align:center;padding:0.3in 0 6pt}table.page>thead img{height:0.66in}" +
+  "table.page>tfoot td{height:0.6in}.rodape{position:fixed;bottom:0.22in;left:0.55in;right:0.55in;text-align:center;font-size:8pt;color:#444;border-top:0.5pt solid #bbb;padding-top:2pt}" +
   ".man{break-before:page}.man h2{text-align:center;font-size:13pt;margin:0 0 8pt}.man table{width:100%;border-collapse:collapse;margin:6pt 0}" +
   ".man td{border:0.5pt solid #999;padding:4pt 6pt;vertical-align:top;font-size:10.5pt}.man .ass img{height:58px;max-width:260px}.man .hash{font-family:monospace;font-size:9pt;word-break:break-all}" +
   ".man .qr{float:right;margin:0 0 6pt 10pt;text-align:center;font-size:8.5pt}.man .qr img{width:120px;height:120px}.man p{font-size:10.5pt;text-align:justify}";
@@ -42,7 +42,7 @@ function manifestoHTML(c, assinaturas) {
   var linhas = (assinaturas || []).slice().sort(function (a, b) { return a.assinado_em.localeCompare(b.assinado_em); }).map(function (a) {
     return "<tr><td style='width:34%'><b>" + esc(PAPEL[a.papel] || a.papel) + "</b><br>" + esc(a.nome) + "<br>CPF: " + esc(mascCpf(a.cpf) || a.cpf || "") +
       "<br>Data/hora: " + esc(dataHora(a.assinado_em)) + "<br>IP: " + esc(a.ip || "") + "</td><td><span style='font-size:9.5pt'>" + esc(a.metodo) + "</span>" +
-      "<div class='ass'><img src='" + a.imagem + "'></div><span class='hash'>Hash da assinatura: " + esc(a.imagem_hash || "") + "</span></td></tr>";
+      (a.imagem && a.imagem.indexOf("data:image/") == 0 ? "<div class='ass'><img src='" + a.imagem + "'" + (a.imagem.indexOf("image/jpeg") > 0 ? " style='height:auto;max-height:220px;max-width:100%'" : "") + "></div>" : "<div style='font-size:10pt;margin:6pt 0'><b>Assinatura física na via em papel</b></div>") + "<span class='hash'>Hash da assinatura: " + esc(a.imagem_hash || "") + "</span></td></tr>";
   }).join("");
   return "<div class='man'><div class='qr'><img src='" + qrDataUrl(url) + "'><br>Verifique a autenticidade</div>" +
     "<h2>MANIFESTO DE ASSINATURAS ELETRÔNICAS</h2>" +
@@ -59,7 +59,7 @@ function documentoHTML(corpo, opcoes) {
   opcoes = opcoes || {};
   var rod = opcoes.codigo ? "<div class='rodape'>" + (opcoes.rotulo || "Contrato") + " nº " + esc(opcoes.codigo) + " · documento assinado eletronicamente · verifique em " + esc(urlVerificar(opcoes.codigo)) + "</div>" : "";
   return "<!DOCTYPE html><html lang='pt-BR'><head><meta charset='utf-8'><title>" + esc(opcoes.titulo || "Contrato") + "</title><style>" + PRINT_CSS + "</style></head><body>" + rod +
-    "<table class='page'><thead><tr><td><img src='" + logoSrc() + "'></td></tr></thead>" + (rod ? "<tfoot><tr><td></td></tr></tfoot>" : "") +
+    "<table class='page'><thead><tr><td><img src='" + logoSrc() + "'></td></tr></thead><tfoot><tr><td></td></tr></tfoot>" +
     "<tbody><tr><td>" + corpo + (opcoes.manifesto || "") + "</td></tr></tbody></table></body></html>";
 }
 
@@ -116,3 +116,43 @@ function mascara(e) {
   if (t == "cep") { d = d.slice(0, 8); e.target.value = d.replace(/(\d{5})(\d)/, "$1-$2"); }
 }
 document.addEventListener("input", mascara);
+
+// Campos obrigatórios: marca os rótulos com * e confere antes de enviar
+function rotuloCampo(el) { var box = el.closest("div"), l = box && box.querySelector("label"); return l ? l.textContent.replace(/\s*\*$/, "").trim() : el.name; }
+function marcarObrigatorios(form, nomes) {
+  [].forEach.call(form.querySelectorAll("label.obg"), function (l) { l.classList.remove("obg"); });
+  nomes.forEach(function (n) { var el = form.elements[n]; if (!el || !el.closest) return; var l = el.closest("div") && el.closest("div").querySelector("label"); if (l) l.classList.add("obg"); });
+}
+function conferirObrigatorios(form, nomes) {
+  var falta = [], primeiro = null;
+  [].forEach.call(form.querySelectorAll(".erro"), function (e) { e.classList.remove("erro"); });
+  nomes.forEach(function (n) {
+    var el = form.elements[n]; if (!el) return;
+    var vazio = !String(el.value || "").trim() || (el.dataset.mask == "cpf" && !ContratoCore.cpfValido(el.value));
+    if (vazio) { el.classList.add("erro"); falta.push(rotuloCampo(el)); if (!primeiro) primeiro = el; var det = el.closest("details"); if (det) det.open = true; }
+  });
+  if (primeiro) { primeiro.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(function () { primeiro.focus(); }, 350); }
+  return falta;
+}
+document.addEventListener("input", function (e) { if (e.target.classList && e.target.classList.contains("erro") && String(e.target.value || "").trim()) e.target.classList.remove("erro"); });
+document.addEventListener("change", function (e) { if (e.target.classList && e.target.classList.contains("erro") && String(e.target.value || "").trim()) e.target.classList.remove("erro"); });
+// Regras de obrigatoriedade do contrato (painel e link público)
+function listaObrigatorios(form, opt) {
+  opt = opt || {};
+  var g = function (n) { var e = form.elements[n]; return e ? String(e.value || "").trim() : ""; };
+  var l = ["c1_nome", "c1_civil", "c1_rg", "c1_org", "c1_cpf", "c1_tel", "c1_end", "c1_cid", "c1_vinc", "al_nome", "al_nasc", "al_ano", "al_turno", "pacote", "img", "saida", "s_emerg1"];
+  if (g("c1_vinc") == "outro") l.push("c1_vinc_outro");
+  if (g("c2_nome")) l.push("c2_cpf", "c2_tel", "c2_vinc");
+  var rl = document.getElementById("rl_mesmo"); if (rl && !rl.checked) l.push("rl_nome", "rl_cpf", "rl_vinc");
+  if (g("forma") == "vista") l.push("dt_vista");
+  if (opt.horario) l.push("horario_id");
+  if (opt.data) l.push("dt_ass");
+  return l;
+}
+// Limpeza do HTML editado (remove scripts e eventos)
+function limparHTML(h) {
+  var d = new DOMParser().parseFromString("<div>" + h + "</div>", "text/html"), r = d.body.firstChild;
+  [].forEach.call(r.querySelectorAll("script,iframe,object,embed,link,meta,style,form,input,button,textarea,select"), function (e) { e.remove(); });
+  [].forEach.call(r.querySelectorAll("*"), function (e) { [].slice.call(e.attributes).forEach(function (a) { if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value) || a.name == "contenteditable") e.removeAttribute(a.name); }); });
+  return r.innerHTML;
+}

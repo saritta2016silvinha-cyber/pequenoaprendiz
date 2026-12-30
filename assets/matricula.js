@@ -13,7 +13,13 @@
   var mi = q("#mes_ini"); CC.MESES.forEach(function (m, i) { var o3 = document.createElement("option"); o3.value = i; o3.textContent = m + "/2027"; mi.appendChild(o3); });
   f.elements.c1_nac.value = "brasileira";
 
+  function obg() {
+    var tem = INFO && INFO.horarios && INFO.horarios.length;
+    if (!T) return ["c1_nome", "c1_cpf", "c1_tel", "al_nome", "al_nasc", "pacote"].concat(tem ? ["horario_id"] : []);
+    return listaObrigatorios(f, { horario: tem });
+  }
   function resumo() {
+    marcarObrigatorios(f, obg());
     var c = CC.calc(dados(), { fixo: true }), el = q("#resumo"), vista = v("forma") == "vista";
     qa(".pv").forEach(function (e) { e.style.display = vista ? "" : "none"; });
     qa(".pp").forEach(function (e) { e.style.display = vista ? "none" : ""; });
@@ -56,12 +62,10 @@
   }
 
   q("#enviar").onclick = async function () {
-    var d = dados(), falta = [];
+    var d = dados();
     if (p.disabled) d.pacote = p.value; if (q("#horario_id").disabled) d.horario_id = q("#horario_id").value;
-    [["c1_nome", "seu nome completo"], ["c1_cpf", "seu CPF"], ["c1_tel", "seu telefone"], ["al_nome", "o nome da criança"], ["pacote", "o pacote"]].forEach(function (k) { if (!String(d[k[0]] || "").trim()) falta.push(k[1]); });
-    if (INFO.horarios.length && !d.horario_id) falta.push("o horário");
-    if (T) [["c1_rg", "seu RG"], ["c1_end", "seu endereço"], ["al_nasc", "a data de nascimento da criança"]].forEach(function (k) { if (!String(d[k[0]] || "").trim()) falta.push(k[1]); });
-    if (falta.length) return toast("Preencha: " + falta.join(", ") + ".", 6000);
+    var falta = conferirObrigatorios(f, obg());
+    if (falta.length) return toast("Preencha os campos obrigatórios: " + falta.slice(0, 5).join(", ") + (falta.length > 5 ? " e mais " + (falta.length - 5) : "") + ".", 7000);
     if (!CC.cpfValido(d.c1_cpf)) return toast("Confira o CPF: o número não é válido.");
     if (d.c2_nome && !CC.cpfValido(d.c2_cpf)) return toast("Confira o CPF do segundo responsável.");
     var c = CC.calc(d, { fixo: true }); if (c.forma != "vista" && c.mf > 11) return toast("As parcelas passam de dezembro: ajuste o mês da 1ª parcela.");

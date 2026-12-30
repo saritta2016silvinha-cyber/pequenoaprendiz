@@ -47,7 +47,7 @@
 <!-- SISTEMA -->
 <div id="app" class="layout" hidden>
   <aside class="side">
-    <div class="marca"><img src="/assets/logo.png" alt=""><div><b>Pequeno Aprendiz</b><span>Gestão escolar 2027</span></div></div>
+    <div class="marca"><div class="lg"><img src="/assets/logo.png" alt="Espaço Pequeno Aprendiz"></div><div><small>Espaço</small><b>Pequeno Aprendiz</b><span>Gestão escolar · 2027</span></div></div>
     <nav id="nav"></nav>
     <div class="usuario"><div class="av" id="u-av">?</div><div class="info"><b id="u-nome"></b><span id="u-papel"></span></div><button type="button" id="sair">Sair</button></div>
   </aside>
@@ -104,6 +104,7 @@
 <!-- NOVO CONTRATO -->
 <div class="view" id="v-novo">
   <div id="aviso-edicao" class="resumo" style="display:none;margin:0 0 12px"></div>
+  <p class="leg-obg">Campos com <b>*</b> são obrigatórios para enviar ou registrar a assinatura. O rascunho pode ser salvo incompleto.</p>
   <form id="f" autocomplete="off">
 
 <section><h2><span class="n">1</span>Contratante 1 (responsável financeiro)</h2>
@@ -311,6 +312,7 @@
       <div><label>CPF da contratada</label><input id="c-ct-cpf" data-mask="cpf"></div>
     </div>
     <p class="sub" style="margin-top:10px" id="c-modelo"></p>
+    <div class="acoes"><button type="button" class="b1 sm" id="c-modelo-ed">Editar o texto do modelo de contrato</button><button type="button" class="b3 sm" id="c-modelo-rest">Restaurar o modelo original</button></div>
   </section>
   <div class="acoes"><button type="button" class="b1" id="c-salvar">Salvar configurações</button></div>
 </div>
@@ -320,11 +322,9 @@
 </div>
 
 <div class="bar" id="bar" style="display:none">
-  <button class="b3" id="bn-limpar" type="button">Limpar</button>
-  <button class="b3" id="bw" type="button">Word (.docx)</button>
-  <button class="b3" id="bp" type="button">Visualizar / PDF</button>
-  <button class="b1" id="bs" type="button">Salvar rascunho</button>
-  <button class="b2" id="be" type="button">Salvar e enviar para assinatura</button>
+  <div class="grupo"><button class="b3" id="bn-limpar" type="button">Limpar</button><button class="b3" id="bw" type="button">Word</button><button class="b3" id="bp" type="button">Visualizar / PDF</button></div>
+  <span class="sep"></span>
+  <div class="grupo"><button class="b6" id="bs" type="button">Salvar rascunho</button><button class="b1" id="bpres" type="button">Salvar como assinado presencialmente</button><button class="b2" id="be" type="button">Salvar e enviar para assinatura</button></div>
 </div>
 
 <div class="modal" id="modal"><div class="box" id="modal-box"></div></div>
