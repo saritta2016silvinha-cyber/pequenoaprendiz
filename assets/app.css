@@ -72,7 +72,7 @@ button{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:70
 button:hover{filter:brightness(.96)}
 button:disabled{opacity:.5;cursor:default}
 .b1{background:var(--roxo);color:#fff}.b2{background:var(--verde);color:#fff}.b3{background:#efebf5;color:#3b3447}.b4{background:#fdecec;color:var(--vermelho)}.b5{background:#25d366;color:#fff}
-a.b1,a.b2,a.b3{display:inline-block;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700}
+a.b1,a.b2,a.b3,a.b5{display:inline-block;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700}
 .sm{padding:6px 10px;font-size:12.5px;border-radius:8px}
 #msg{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#241c30;color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;display:none;max-width:92%;z-index:60;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 
@@ -232,3 +232,9 @@ label.mesmo input{width:auto}
 .menu-acao .mi:hover{background:#f5f1fa}
 .menu-acao .mi.perigo{color:var(--vermelho)}
 .menu-acao .mi.perigo:hover{background:#fdecec}
+
+.pix{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.pix>img{width:190px;height:190px;background:#fff;border:1px solid #cfe9db;border-radius:12px;padding:8px}
+.pix>div{flex:1;min-width:240px}
+.pix-passos{margin:0 0 10px;padding-left:18px;font-size:13.5px;line-height:1.5}
+@media (max-width:560px){.pix>img{width:100%;max-width:230px;height:auto;margin:0 auto}}

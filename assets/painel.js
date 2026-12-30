@@ -482,6 +482,7 @@ async function abrirDetalhe(id) {
   var p1 = ps[0];
   if (!adit && pode("financeiro") && p1 && p1.status != "pago" && p1.link_pagamento && c.status != "cancelado") A.push("<button class='b2 sm' data-a='p1-wa'>Enviar link da 1ª parcela</button>");
   if (!adit && pode("financeiro") && (c.status == "assinado" || c.status == "enviado") && (!p1 || p1.status != "pago")) A.push("<button class='b2 sm' data-a='p1-pago'>Registrar pagamento da 1ª parcela</button>");
+  if (!adit && CFGP.pix_chave && (c.status == "assinado" || c.status == "enviado") && (!p1 || p1.status != "pago")) A.push("<button class='b2 sm' data-a='p1-pix'>Enviar PIX da 1ª parcela (WhatsApp)</button>");
   if (!adit) A.push("<button class='b3 sm' data-a='word'>Word</button>");
   A.push(c.status == "rascunho" ? "<button class='b3 sm' data-a='pdf'>PDF</button>" : "<button class='b3 sm' data-a='pdfass'>PDF " + (c.status == "assinado" ? "assinado" : "com assinaturas até agora") + "</button>");
   if (!adit && c.status == "assinado" && c.forma == "parc") A.push("<button class='b1 sm' data-a='aditivo'>Termo aditivo (troca de pacote)</button>");
@@ -543,7 +544,7 @@ function rotuloEvento(e) {
 
 var GRUPOS_ACAO = [["Assinatura", ["wa", "copiar", "codigo", "contratada", "presencial", "editar-env", "rascunho", "enviar"]],
   ["Documentos", ["pdf", "pdfass", "word", "verdados", "texto", "declaracao", "copia-wa", "copia-email"]],
-  ["Financeiro", ["p1-pago", "p1-wa", "asaas", "sync", "manual", "notificar", "asaas-canc"]],
+  ["Financeiro", ["p1-pago", "p1-pix", "p1-wa", "asaas", "sync", "manual", "notificar", "asaas-canc"]],
   ["Mais opções", ["editar", "aditivo", "rescisao", "cancelar", "excluir"]]];
 function acoesDetalhe(A, c) {
   var it = A.map(function (h) { var m = h.match(/data-a='([^']+)'[^>]*>([\s\S]*?)<\/button>/); return m ? { a: m[1], t: m[2], perigo: /class='b4/.test(h) } : null; }).filter(Boolean);
@@ -592,6 +593,11 @@ q("#modal-box").addEventListener("click", async function (e) {
     }
     if (a == "copia-email") { b.disabled = true; var r6 = await api("enviar_copia", { id: id }); b.disabled = false; return toast("Cópia enviada para " + r6.enviados + " e-mail(s)."); }
     if (a == "p1-pago") return pagarPrimeira(id);
+    if (a == "p1-pix") {
+      var pp = parcDe(id)[0], vv = Number(pp ? pp.valor : (c.forma == "vista" ? c.valor_total : c.valor_parcela));
+      var cod = pixPayload({ chave: CFGP.pix_chave, nome: CFGP.pix_nome, cidade: CFGP.pix_cidade, valor: vv, txid: c.codigo + "P1" });
+      return wa(d.c1_tel, "Olá, " + primeiroNome(d.c1_nome) + "! Segue o PIX da " + (c.forma == "vista" ? "matrícula (valor à vista)" : "1ª parcela") + " do contrato do(a) " + (c.aluno || "") + ", no valor de R$ " + brl(vv) + ". No app do seu banco, escolha Pix copia e cola e cole o código abaixo:\n\n" + cod + "\n\nDepois, envie o comprovante por aqui. Espaço Pequeno Aprendiz");
+    }
     if (a == "p1-wa") {
       var p = parcDe(id)[0];
       return wa(d.c1_tel, "Olá, " + primeiroNome(d.c1_nome) + "! Segue o link para pagamento da 1ª parcela do pacote do(a) " + (c.aluno || "") + " (R$ " + brl(p.valor) + ", vencimento " + dmy(p.vencimento) + "): " + p.link_pagamento + " . Lembrando que o contrato passa a valer com a confirmação deste pagamento (Cláusula Segunda). Espaço Pequeno Aprendiz");
@@ -1131,6 +1137,7 @@ async function carregarConfig() {
     q("#c-asaas-env").value = c.asaas_env; q("#c-asaas-ok").innerHTML = c.asaas_key_ok ? "<span class='ok-txt'>(configurada)</span>" : "<span class='erro-txt'>(não configurada)</span>";
     q("#c-wh-url").textContent = c.webhook_url; q("#c-wh-token").textContent = c.asaas_webhook_token || "(salve as configurações para gerar)";
     q("#c-smtp-user").value = c.smtp_user; q("#c-smtp-ok").innerHTML = c.smtp_pass_ok ? "<span class='ok-txt'>(configurada)</span>" : "<span class='erro-txt'>(não configurada)</span>";
+    q("#c-pix-chave").value = CFGP.pix_chave || ""; q("#c-pix-nome").value = CFGP.pix_nome || ""; q("#c-pix-cid").value = CFGP.pix_cidade || "";
     q("#c-d-irmao").value = CFGP.desc_irmao || "10"; q("#c-d-ind").value = CFGP.desc_indicacao || "5"; q("#c-inat").value = CFGP.inatividade_min || "30";
     q("#c-otp").value = c.otp_minutos || "60"; q("#c-link").value = c.link_dias || "30";
     q("#c-smtp-nome").value = c.smtp_nome; q("#c-app-url").value = c.app_url || location.origin; q("#c-ct-nome").value = c.contratada_nome; q("#c-ct-cpf").value = c.contratada_cpf;
@@ -1143,8 +1150,8 @@ q("#c-salvar").onclick = async function () {
   try {
     await api("cfg_set", { asaas_env: q("#c-asaas-env").value, asaas_key: q("#c-asaas-key").value, smtp_user: q("#c-smtp-user").value, smtp_pass: q("#c-smtp-pass").value.replace(/\s+/g, ""),
       smtp_nome: q("#c-smtp-nome").value, app_url: q("#c-app-url").value.replace(/\/$/, ""), contratada_nome: q("#c-ct-nome").value, contratada_cpf: q("#c-ct-cpf").value, otp_minutos: q("#c-otp").value, link_dias: q("#c-link").value });
-    var pr = await sb.from("config_publica").upsert([{ chave: "desc_irmao", valor: String(CC.num(q("#c-d-irmao").value) || 0) }, { chave: "desc_indicacao", valor: String(CC.num(q("#c-d-ind").value) || 0) }, { chave: "inatividade_min", valor: q("#c-inat").value }]); if (pr.error) throw pr.error;
-    CFGP.desc_irmao = String(CC.num(q("#c-d-irmao").value) || 0); CFGP.desc_indicacao = String(CC.num(q("#c-d-ind").value) || 0); CFGP.inatividade_min = q("#c-inat").value; armarInatividade();
+    var pr = await sb.from("config_publica").upsert([{ chave: "desc_irmao", valor: String(CC.num(q("#c-d-irmao").value) || 0) }, { chave: "desc_indicacao", valor: String(CC.num(q("#c-d-ind").value) || 0) }, { chave: "inatividade_min", valor: q("#c-inat").value }, { chave: "pix_chave", valor: q("#c-pix-chave").value.trim() }, { chave: "pix_nome", valor: pixSemAcento(q("#c-pix-nome").value, 25) }, { chave: "pix_cidade", valor: pixSemAcento(q("#c-pix-cid").value, 15) }]); if (pr.error) throw pr.error;
+    CFGP.desc_irmao = String(CC.num(q("#c-d-irmao").value) || 0); CFGP.desc_indicacao = String(CC.num(q("#c-d-ind").value) || 0); CFGP.inatividade_min = q("#c-inat").value; CFGP.pix_chave = q("#c-pix-chave").value.trim(); CFGP.pix_nome = pixSemAcento(q("#c-pix-nome").value, 25); CFGP.pix_cidade = pixSemAcento(q("#c-pix-cid").value, 15); armarInatividade();
     q("#c-asaas-key").value = ""; q("#c-smtp-pass").value = ""; await carregarConfig(); window.APP_URL = CFG.app_url || location.origin; toast("Configurações salvas.");
   } catch (e) { erro(e); }
 };

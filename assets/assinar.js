@@ -73,12 +73,28 @@
     else if (ad) pg.innerHTML = "<div class='resumo'>Os novos valores das parcelas passam a valer conforme o termo, " + (todos ? "e já foram atualizados." : "assim que a escola concluir as assinaturas.") + "</div>";
     else if (p1 && p1.status == "pago") pg.innerHTML = "<div class='sucesso'><b>1ª parcela paga.</b> Seu contrato está valendo. Bem-vindo(a) ao Espaço Pequeno Aprendiz!</div>";
     else {
-      var valor = p1 ? p1.valor : (C.forma == "vista" ? C.valor_total : C.valor_parcela), venc = p1 ? p1.vencimento : "";
-      pg.innerHTML = "<div class='pagar'><h2 style='margin:0 0 6px'>Último passo: pague a " + (C.forma == "vista" ? "matrícula (valor à vista)" : "1ª parcela") + "</h2>" +
+      var valor = Number(p1 ? p1.valor : (C.forma == "vista" ? C.valor_total : C.valor_parcela)), venc = p1 ? p1.vencimento : "";
+      var rot = C.forma == "vista" ? "o valor do contrato (à vista)" : "a 1ª parcela";
+      pg.innerHTML = "<div class='pagar'><h2 style='margin:0 0 6px'>Último passo: pague " + rot + " por PIX</h2>" +
         "<p style='margin:0 0 8px'><b class='v'>R$ " + brl(valor) + "</b>" + (venc ? " · vencimento " + dmy(venc) : "") + "</p>" +
         "<p class='sub' style='margin:0 0 12px'>Pela Cláusula Segunda, o contrato só passa a valer após a confirmação deste pagamento. Sem o pagamento em até 5 dias da assinatura, ele fica sem efeito e a vaga é liberada (item 2.4).</p>" +
-        (p1 && p1.link_pagamento ? "<a class='b2' style='display:block;text-align:center;font-size:17px;padding:14px' href='" + esc(p1.link_pagamento) + "' target='_blank' rel='noopener'>Pagar agora (PIX, boleto ou cartão)</a>"
-          : "<p style='margin:0'>A escola vai enviar o link de pagamento pelo WhatsApp. Se preferir, fale agora: <a href='https://wa.me/5587981838377?text=" + encodeURIComponent("Olá! Assinei o contrato do(a) " + (C.aluno || "") + " (nº " + C.codigo + ") e quero pagar a 1ª parcela.") + "' target='_blank'>(87) 98183-8377</a>.</p>") + "</div>";
+        "<div id='pix-box'><p class='sub'>Gerando o PIX...</p></div>" +
+        (p1 && p1.link_pagamento ? "<p class='sub' style='margin:12px 0 0'>Prefere boleto ou cartão? <a href='" + esc(p1.link_pagamento) + "' target='_blank' rel='noopener'>Pagar pelo link de cobrança</a>.</p>" : "") + "</div>";
+      pixConfig().then(function (cfg) {
+        var box = q("#pix-box"); if (!box) return;
+        if (!cfg || !cfg.chave) { box.innerHTML = "<p style='margin:0'>A escola vai enviar os dados de pagamento pelo WhatsApp (87) 98183-8377.</p>"; return; }
+        var cod = pixPayload({ chave: cfg.chave, nome: cfg.nome, cidade: cfg.cidade, valor: valor, txid: C.codigo + "P1" });
+        var zap = "https://wa.me/5587981838377?text=" + encodeURIComponent("Olá! Segue o comprovante do PIX de R$ " + brl(valor) + " referente ao contrato nº " + C.codigo + " do(a) aluno(a) " + (C.aluno || "") + ".");
+        box.innerHTML = "<div class='pix'><img src='" + qrDataUrl(cod) + "' alt='QR code PIX'><div>" +
+          "<ol class='pix-passos'><li>Abra o aplicativo do seu banco e entre em <b>Pix</b>.</li><li>Escolha <b>Pix copia e cola</b> e cole o código abaixo, ou <b>leia o QR code</b>.</li><li>Confira o valor de <b>R$ " + brl(valor) + "</b> e confirme.</li></ol>" +
+          "<label>Pix copia e cola</label><textarea id='pix-cod' readonly rows='3' style='font-family:monospace;font-size:12px'>" + esc(cod) + "</textarea>" +
+          "<div class='acoes'><button class='b2' id='pix-copiar' type='button'>Copiar código PIX</button><a class='b5' href='" + zap + "' target='_blank' rel='noopener' style='color:#fff'>Enviar comprovante</a></div>" +
+          "<p class='sub' style='margin:4px 0 0'>Chave aleatória: <span class='code'>" + esc(cfg.chave) + "</span> · Recebedor: " + esc(cfg.nome || "") + "</p></div></div>";
+        q("#pix-copiar").onclick = function () {
+          var t = q("#pix-cod"), b = this;
+          (navigator.clipboard ? navigator.clipboard.writeText(cod) : Promise.reject()).catch(function () { t.select(); document.execCommand("copy"); }).then(function () { b.textContent = "Código copiado! Agora cole no app do banco"; toast("Código PIX copiado. Abra o app do seu banco em Pix copia e cola."); });
+        };
+      });
     }
     q("#b-verif").href = urlVerificar(C.codigo);
     q("#b-copia").onclick = function () {

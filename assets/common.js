@@ -192,3 +192,19 @@ function bloquearSeInativo() {
   });
 }
 document.addEventListener("DOMContentLoaded", bloquearSeInativo);
+
+// PIX (BR Code estático com valor): copia e cola + QR code
+function pixSemAcento(t, max) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]/g, "").toUpperCase().trim().slice(0, max); }
+function pixCampo(id, v) { v = String(v); return id + String(v.length).padStart(2, "0") + v; }
+function pixCRC(s) { var crc = 0xFFFF; for (var i = 0; i < s.length; i++) { crc ^= s.charCodeAt(i) << 8; for (var j = 0; j < 8; j++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF; } return crc.toString(16).toUpperCase().padStart(4, "0"); }
+function pixPayload(o) {
+  var conta = pixCampo("00", "br.gov.bcb.pix") + pixCampo("01", o.chave) + (o.descricao ? pixCampo("02", pixSemAcento(o.descricao, 40)) : "");
+  var txid = String(o.txid || "***").replace(/[^A-Za-z0-9]/g, "").slice(0, 25) || "***";
+  var p = pixCampo("00", "01") + pixCampo("26", conta) + pixCampo("52", "0000") + pixCampo("53", "986") + (o.valor ? pixCampo("54", Number(o.valor).toFixed(2)) : "") +
+    pixCampo("58", "BR") + pixCampo("59", pixSemAcento(o.nome, 25) || "RECEBEDOR") + pixCampo("60", pixSemAcento(o.cidade, 15) || "BRASIL") + pixCampo("62", pixCampo("05", txid)) + "6304";
+  return p + pixCRC(p);
+}
+function pixConfig() {
+  return fetch(SB_URL + "/rest/v1/rpc/pix_config", { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json" }, body: "{}" })
+    .then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
+}
