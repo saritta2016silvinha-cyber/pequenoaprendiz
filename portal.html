@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4a2f8a">
+<title>Portal do responsável · Espaço Pequeno Aprendiz</title>
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="/assets/portal.css">
+</head>
+<body class="publico portal">
+<div id="pt-login" class="pt-login" hidden>
+  <div class="pt-card">
+    <img src="/assets/logo-t.png" alt="Espaço Pequeno Aprendiz" class="pt-logo">
+    <h1>Portal do responsável</h1>
+    <p class="sub">Contrato, parcelas, frequência, avisos e documentos do seu filho em um só lugar.</p>
+    <form id="f-entrar" autocomplete="on">
+      <label>CPF do responsável</label><input id="pl-cpf" inputmode="numeric" autocomplete="username" placeholder="000.000.000-00" maxlength="14">
+      <label>Código de acesso</label><input id="pl-cod" autocomplete="current-password" placeholder="ABCD-1234" maxlength="9" style="text-transform:uppercase;letter-spacing:2px">
+      <button class="b1" type="submit" style="width:100%;margin-top:14px">Entrar</button>
+    </form>
+    <button type="button" class="pt-link" id="pl-pedir">Não tenho código / perdi meu código</button>
+    <form id="f-pedir" hidden>
+      <div class="pt-sep"></div>
+      <p class="sub">Informe seus dados. A escola confere o cadastro e envia o código de acesso pelo WhatsApp.</p>
+      <label>CPF do responsável</label><input id="pp-cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14">
+      <label>Seu nome</label><input id="pp-nome" maxlength="80">
+      <label>WhatsApp com DDD</label><input id="pp-tel" inputmode="tel" placeholder="(87) 90000-0000" maxlength="15">
+      <button class="b2" type="submit" style="width:100%;margin-top:14px">Pedir código de acesso</button>
+    </form>
+    <p class="pt-rod">Dúvidas: WhatsApp <a href="https://wa.me/5587981838377" target="_blank" rel="noopener">(87) 98183-8377</a></p>
+  </div>
+</div>
+
+<div id="pt-app" hidden>
+  <header class="pt-top">
+    <img src="/assets/logo-t.png" alt="">
+    <div class="pt-quem"><b id="pt-nome"></b><span id="pt-cpf"></span></div>
+    <button type="button" class="pt-sair" id="pt-sair">Sair</button>
+  </header>
+  <div class="pt-alunos" id="pt-alunos"></div>
+  <main class="pt-main">
+    <div class="pt-aba on" id="a-inicio"></div>
+    <div class="pt-aba" id="a-avisos"></div>
+    <div class="pt-aba" id="a-fin"></div>
+    <div class="pt-aba" id="a-freq"></div>
+    <div class="pt-aba" id="a-docs"></div>
+    <div class="pt-aba" id="a-dados"></div>
+  </main>
+  <nav class="pt-nav" id="pt-nav">
+    <button data-aba="inicio" class="on"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Início</button>
+    <button data-aba="avisos"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0"/></svg>Avisos<i id="bd-av" hidden></i></button>
+    <button data-aba="fin"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3z M3 10h18 M7 15h3"/></svg>Parcelas<i id="bd-fin" hidden></i></button>
+    <button data-aba="freq"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z M8 12l3 3 5-6"/></svg>Frequência</button>
+    <button data-aba="docs"><svg viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5"/></svg>Documentos</button>
+    <button data-aba="dados"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Meus dados</button>
+  </nav>
+</div>
+<div id="pt-modal" class="pt-modal" hidden><div class="pt-mbox" id="pt-mbox"></div></div>
+<div id="msg"></div>
+<script src="/vendor/qrcode.js"></script>
+<script src="/assets/common.js"></script>
+<script src="/assets/portal.js"></script>
+</body>
+</html>

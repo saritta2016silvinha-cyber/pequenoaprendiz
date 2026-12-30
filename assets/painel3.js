@@ -397,4 +397,4 @@ function relatorioHTML(R) {
 }
 Object.assign(AREA, { cargos: "Cargos", sistema_estado: "Estado do sistema", seguranca: "Política de segurança", aprovacoes: "Aprovações" });
 
-iniciar();
+

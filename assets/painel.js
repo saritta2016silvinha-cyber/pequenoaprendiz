@@ -47,7 +47,8 @@ var PERMS = [["contratos", "Contratos e matrículas", "Ver, criar e enviar contr
   ["prematriculas", "Pré-matrículas", "Ver e converter as pré-matrículas recebidas pelo site"],
   ["frequencia", "Frequência", "Fazer a chamada e enviar o relatório mensal"],
   ["financeiro", "Financeiro", "Pagamentos, cobranças, notificações e relatórios financeiros"],
-  ["vagas", "Horários e vagas", "Criar e alterar turmas, horários e capacidade"]];
+  ["vagas", "Horários e vagas", "Criar e alterar turmas, horários e capacidade"],
+  ["comunicacao", "Comunicação e portal", "Publicar avisos e liberar o acesso dos responsáveis ao portal"]];
 function pode(p) { return !!ME && (ME.full || !!(ME.permissoes || {})[p]); }
 
 var VIEWS = [
@@ -67,7 +68,7 @@ var VIEWS = [
 var SUBT = { painel: "Resumo da escola em tempo real", pre: "Pedidos de vaga recebidos pelo link público", autop: "Contratos preenchidos e assinados pelo próprio contratante", contratos: "Controle dos contratos, assinaturas e entregas",
   novo: "Preencha os dados do contrato", freq: "Chamada diária e relatório mensal (item 3.6)", hor: "Turmas, capacidade e lista de espera",
   pag: "Parcelas, baixas e lembretes", fin: "Previsto, recebido, inadimplência e previsão de caixa", usu: "Acessos e permissões", config: "Integrações e dados gerais", desp: "Saídas do caixa por categoria", aud: "Quem alterou o quê, quando e de qual aparelho" };
-function podeView(x) { var p = x[3]; if (!p) return true; if (p == "super") return ME.papel == "superadmin"; if (p == "admin") return ME.full; if (p == "*vagas") return pode("vagas") || pode("contratos") || pode("frequencia"); return pode(p); }
+function podeView(x) { var p = x[3]; if (!p) return true; if (p == "super") return ME.papel == "superadmin"; if (p == "admin") return ME.full; if (p == "*vagas") return pode("vagas") || pode("contratos") || pode("frequencia"); if (p == "*portal") return pode("comunicacao") || pode("contratos"); return pode(p); }
 
 function montarMenu() {
   var g = "", h = "";
@@ -1129,7 +1130,7 @@ function formUsuario(u) {
       await api("usuario_salvar", { user_id: novo ? null : u.user_id, nome: q("#uf-nome").value.trim(), email: q("#uf-email").value.trim(), papel: pv, permissoes: perms, senha: senha || undefined, ativo: novo ? true : q("#uf-ativo").checked });
       if (pv == "professor") {
         var uid = u.user_id; if (novo) { var lst = (await api("usuarios_listar")).usuarios; var achou = lst.filter(function (x) { return (x.email || "").toLowerCase() == q("#uf-email").value.trim().toLowerCase(); })[0]; uid = achou && achou.user_id; }
-        if (uid) { var rc = await sb.rpc("definir_cargo", { p_user: uid, p_cargo: cargoId }); if (rc.error) throw rc.error; }
+        if (uid) { var rc = await sb.rpc("definir_cargo", { p_user: uid, p_cargo: cargoId, p_perms: cargoId ? null : perms }); if (rc.error) throw rc.error; }
       }
       fecharModal(); toast(novo ? "Usuário criado. Informe o e-mail e a senha provisória a ele(a)." : "Usuário atualizado."); carregarUsuarios();
     } catch (e) { this.disabled = false; erro(e); }

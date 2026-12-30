@@ -329,6 +329,28 @@
   <p class="sub" style="margin-top:8px">Mostra os 300 registros mais recentes do filtro. Ações automáticas do sistema aparecem como "Sistema".</p>
 </div>
 
+<!-- PORTAL DO RESPONSÁVEL -->
+<div class="view" id="v-portal">
+  <section id="pt-pedidos-sec" hidden><h2>Pedidos de código<span class="dir" id="pt-ped-n"></span></h2><p class="sub">Responsáveis que pediram acesso pelo portal. Por segurança, envie o código para o WhatsApp registrado no contrato.</p>
+    <div class="tw"><table class="ctl"><thead><tr><th>Pedido em</th><th>Nome informado</th><th>CPF</th><th>WhatsApp informado</th><th>WhatsApp do contrato</th><th></th></tr></thead><tbody id="t-ptped"></tbody></table></div></section>
+  <div class="tools"><input id="pt-busca" placeholder="Buscar responsável ou aluno" style="max-width:280px"><select id="pt-filtro"><option value="">Todos</option><option value="ativo">Com acesso</option><option value="sem">Sem acesso</option></select><span class="esp"></span><button type="button" class="b3 sm" id="pt-link">Copiar link do portal</button><a class="b3 sm" id="pt-abrir" target="_blank" rel="noopener" href="/portal">Abrir portal</a></div>
+  <div class="tw"><table class="ctl"><thead><tr><th>Responsável</th><th>Aluno(s)</th><th>Acesso ao portal</th><th>Último acesso</th><th></th></tr></thead><tbody id="t-portal"></tbody></table></div>
+  <p class="sub" style="margin-top:8px">O código é pessoal e serve junto com o CPF. Gerar um novo código desativa o anterior e encerra as sessões abertas no portal.</p>
+</div>
+
+<!-- AVISOS E COMUNICADOS -->
+<div class="view" id="v-avisos">
+  <section><h2>Novo aviso</h2>
+    <div class="g"><div style="grid-column:1/-1"><label>Título</label><input id="av-tit" maxlength="120" placeholder="Ex.: Recesso de Carnaval"></div>
+    <div style="grid-column:1/-1"><label>Mensagem</label><textarea id="av-txt" rows="4" maxlength="3000" placeholder="Escreva o aviso para os responsáveis"></textarea></div>
+    <div><label>Imagem (opcional)</label><input type="file" id="av-img" accept="image/*"><div id="av-prev"></div></div>
+    <div><label>Quem recebe</label><select id="av-alvo"><option value="todos">Todos os responsáveis</option><option value="horarios">Turmas / horários escolhidos</option><option value="contratos">Alunos escolhidos</option></select><div id="av-lista" class="perms" style="margin-top:8px;max-height:220px;overflow:auto" hidden></div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="av-fix"> Fixar no topo do portal</label></div></div>
+    <div class="acoes" style="justify-content:flex-start"><button type="button" class="b1" id="av-pub">Publicar no portal</button><span class="sub">Aparece na hora no Portal do responsável, com aviso de novidade.</span></div></section>
+  <div class="tools"><select id="av-filtro"><option value="1">Publicados</option><option value="0">Arquivados</option></select><span class="esp"></span></div>
+  <div id="av-cards"></div>
+</div>
+
 <!-- SAÚDE DO SISTEMA -->
 <div class="view" id="v-saude">
   <div class="tools"><span class="sub" id="sd-hora"></span><span class="esp"></span><button type="button" class="b3 sm" id="sd-atual">Atualizar</button></div>
@@ -481,5 +503,6 @@
 <script src="/assets/painel.js"></script>
 <script src="/assets/painel2.js"></script>
 <script src="/assets/painel3.js"></script>
+<script src="/assets/painel4.js"></script>
 </body>
 </html>
