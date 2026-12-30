@@ -55,6 +55,7 @@
       q("#rodape-txt").textContent = "Depois de assinar, aparece o link para pagar a 1ª parcela. O contrato passa a valer com a confirmação desse pagamento (Cláusula Segunda).";
       if (cv && cv.pacote_idx != null) { p.value = cv.pacote_idx; p.disabled = true; }
       if (cv && cv.horario_id) { hsel.value = cv.horario_id; hsel.disabled = true; }
+      if (cv && cv.horario_escola) { var hb = hsel.closest("div"); hsel.value = ""; hb.innerHTML = "<label>Horário da turma</label><div class='resumo' style='margin:0'>O horário será definido pela escola (contratada) e informado a você.</div>"; INFO.horarios = []; }
     } else {
       q("#intro").innerHTML = "Preencha a pré-matrícula. A escola entra em contato pelo WhatsApp para confirmar a vaga e enviar o contrato. Se o horário estiver lotado, a criança entra na lista de espera.";
       q("#enviar").textContent = "Enviar pré-matrícula";

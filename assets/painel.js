@@ -847,13 +847,13 @@ function novoConvite() {
   abrirModal("<h3>Nova solicitação de preenchimento</h3><p class='sub'>O contratante preenche os dados dele e do(a) aluno(a) e assina o contrato. Os dados da contratada e os valores da tabela de pacotes já vêm fixos.</p>" +
     "<div class='g'><div class='full'><label>Identificação interna do contratante</label><input id='cv-nome' placeholder='ex.: Maria, mãe do João'></div>" +
     "<div><label>Pacote</label><select id='cv-p'><option value=''>Definido pelo contratante</option>" + PACOTES.map(function (p, i) { return "<option value='" + i + "'>" + p[0] + " · " + p[1] + " · R$ " + brl(p[2]) + "/mês</option>"; }).join("") + "</select></div>" +
-    "<div><label>Horário</label><select id='cv-h'><option value=''>Definido pelo contratante</option>" + DB.horarios.filter(function (h) { return h.ativo; }).map(function (h) { return "<option value='" + h.id + "'>" + esc(nomeHor(h)) + "</option>"; }).join("") + "</select></div>" +
+    "<div><label>Horário</label><select id='cv-h'><option value=''>Definido pelo contratante</option><option value='contratada'>Definido pela contratada</option>" + DB.horarios.filter(function (h) { return h.ativo; }).map(function (h) { return "<option value='" + h.id + "'>" + esc(nomeHor(h)) + "</option>"; }).join("") + "</select></div>" +
     "<div><label>Validade do link</label><select id='cv-d'><option value='3'>3 dias</option><option value='7'>7 dias</option><option value='15' selected>15 dias</option><option value='30'>30 dias</option></select></div>" +
     "<div><label>WhatsApp do contratante (opcional)</label><input id='cv-tel' data-mask='tel'></div></div>" +
     "<div class='acoes'><button class='b3' data-fechar>Cancelar</button><button class='b1' id='cv-ok'>Gerar solicitação</button></div><div id='cv-res'></div>", true);
   q("#cv-ok").onclick = async function () {
     try {
-      this.disabled = true; var r = await api("convite_criar", { nome_ref: q("#cv-nome").value.trim(), pacote_idx: q("#cv-p").value, horario_id: q("#cv-h").value, dias: +q("#cv-d").value });
+      this.disabled = true; var hv = q("#cv-h").value, r = await api("convite_criar", { nome_ref: q("#cv-nome").value.trim(), pacote_idx: q("#cv-p").value, horario_id: hv == "contratada" ? "" : hv, horario_escola: hv == "contratada", dias: +q("#cv-d").value });
       var url = linkConvite(r.token), tel = q("#cv-tel").value;
       q("#cv-res").innerHTML = "<div class='sucesso'>Solicitação criada. O link é de uso único.</div><div class='code'>" + esc(url) + "</div><div class='acoes'><button class='b3' id='cv-c'>Copiar</button><button class='b5' id='cv-w'>Enviar pelo WhatsApp</button><button class='b1' id='cv-a'>Abrir neste aparelho</button></div><p class='sub'>Use \"Abrir neste aparelho\" quando o contratante estiver na escola. Ao concluir, o contrato aparece em Contratos aguardando a assinatura da contratada.</p>";
       q("#cv-a").onclick = function () { window.open(url, "_blank"); };
@@ -874,7 +874,7 @@ function renderConvites() {
   q("#t-conv").innerHTML = lista.length ? lista.map(function (cv) {
     var pk = PACOTES[cv.pacote_idx], h = horario(cv.horario_id), usado = !!cv.usado_em, venc = !usado && new Date(cv.expira) < new Date(), st = sitConv(cv), c = contrato(cv.contrato_id);
     return "<tr><td>" + dmy(String(cv.created_at).slice(0, 10)) + "</td><td><b>" + esc(c ? c.responsavel : (cv.nome_ref || "(sem identificação)")) + "</b>" + (c ? "<span class='mini'>Aluno(a): " + esc(c.aluno) + " · nº " + esc(c.codigo) + "</span>" : (cv.nome_ref ? "" : "")) + "</td>" +
-      "<td>" + (pk ? "Pequeno Aprendiz " + esc(pk[0]) : "<span class='mini' style='display:inline'>definido pelo contratante</span>") + (h ? "<span class='mini'>" + esc(nomeHor(h)) + "</span>" : "") + "</td>" +
+      "<td>" + (pk ? "Pequeno Aprendiz " + esc(pk[0]) : "<span class='mini' style='display:inline'>definido pelo contratante</span>") + (h ? "<span class='mini'>" + esc(nomeHor(h)) + "</span>" : cv.horario_escola ? "<span class='mini'>horário definido pela contratada</span>" : "") + "</td>" +
       "<td><span class='st " + st[0] + "'>" + st[1] + "</span></td><td>" + (usado ? dmy(String(cv.usado_em).slice(0, 10)) + "<span class='mini'>preenchido</span>" : dmy(String(cv.expira).slice(0, 10))) + "</td>" +
       "<td style='white-space:nowrap'>" + (usado ? (cv.contrato_id ? "<button class='b3 sm' data-det='" + cv.contrato_id + "'>Abrir contrato</button>" : "") :
         (!venc ? "<button class='b3 sm' data-cvcop='" + cv.token + "'>Copiar link</button> <button class='b5 sm' data-cvwa='" + cv.token + "'>WhatsApp</button> <button class='b3 sm' data-cvab='" + cv.token + "'>Abrir neste aparelho</button> " : "") + "<button class='b4 sm' data-cvdel='" + cv.id + "'>Excluir</button>") + "</td></tr>";

@@ -397,7 +397,7 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
       if (!cv) throw new Err("Link de matrícula inválido.", 404);
       if (cv.usado_em) throw new Err("Este link já foi usado. Peça um novo link à escola.", 410);
       if (new Date(cv.expira) < new Date()) throw new Err("Este link expirou. Peça um novo link à escola.", 410);
-      convite = { nome_ref: cv.nome_ref, pacote_idx: cv.pacote_idx, horario_id: cv.horario_id };
+      convite = { nome_ref: cv.nome_ref, pacote_idx: cv.pacote_idx, horario_id: cv.horario_id, horario_escola: !!cv.horario_escola };
     }
     return { convite, horarios: (hs || []).map((h: any) => ({ ...h, vagas: Math.max(0, h.capacidade - (oc[h.id] || 0)) })) };
   },
@@ -416,6 +416,7 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
     const d: any = limparDados(b.dados);
     if (cv?.pacote_idx != null) d.pacote = String(cv.pacote_idx);
     if (cv?.horario_id) d.horario_id = cv.horario_id;
+    if (cv?.horario_escola) d.horario_id = "";
     d.dt_ass = hoje();
     if (!d.c1_nome || !d.al_nome || !d.c1_tel) throw new Err("Preencha o nome do responsável, o telefone e o nome do(a) aluno(a).");
     if (!CC.cpfValido(d.c1_cpf)) throw new Err("CPF do responsável inválido.");
@@ -427,7 +428,7 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
     if (c.forma === "parc" && ![5, 15, 30].includes(c.dia)) throw new Err("Escolha o dia de pagamento: 5, 15 ou 30.");
     const { count: nh } = await db.from("horarios").select("id", { count: "exact", head: true }).eq("ativo", true);
     let lotado = false;
-    if ((nh || 0) > 0) {
+    if ((nh || 0) > 0 && !cv?.horario_escola) {
       const { data: h } = await db.from("horarios").select("*").eq("id", d.horario_id || "00000000-0000-0000-0000-000000000000").eq("ativo", true).maybeSingle();
       if (!h) throw new Err("Escolha o horário.");
       lotado = ((await ocupacao())[h.id] || 0) >= h.capacidade;
@@ -579,7 +580,7 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
     const a = await membro(req, "contratos");
     const token = rand(16);
     const { error } = await db.from("convites").insert({ token, nome_ref: b.nome_ref || null, pacote_idx: b.pacote_idx === "" || b.pacote_idx == null ? null : +b.pacote_idx,
-      horario_id: b.horario_id || null, expira: new Date(Date.now() + (+b.dias || 15) * 86400_000).toISOString(), criado_por: a.user_id });
+      horario_id: b.horario_id || null, horario_escola: !b.horario_id && !!b.horario_escola, expira: new Date(Date.now() + (+b.dias || 15) * 86400_000).toISOString(), criado_por: a.user_id });
     if (error) throw new Err(error.message);
     return { token };
   },
