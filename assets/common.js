@@ -46,7 +46,7 @@ function manifestoHTML(c, assinaturas) {
   }).join("");
   return "<div class='man'><div class='qr'><img src='" + qrDataUrl(url) + "'><br>Verifique a autenticidade</div>" +
     "<h2>MANIFESTO DE ASSINATURAS ELETRÔNICAS</h2>" +
-    "<p><b>Documento:</b> " + (c.tipo == "aditivo" ? "Termo Aditivo ao Contrato de Prestação de Serviços Educacionais (troca de pacote)" : "Contrato de Prestação de Serviços Educacionais · Reforço Escolar (Pacote Anual 2027)") + "<br><b>Aluno(a):</b> " + esc(c.aluno || "") +
+    "<p><b>Documento:</b> " + (c.tipo == "aditivo" ? "Termo Aditivo ao Contrato de Prestação de Serviços Educacionais (troca de pacote)" : c.tipo == "rescisao" ? "Termo de Rescisão do Contrato de Prestação de Serviços Educacionais" : "Contrato de Prestação de Serviços Educacionais · Reforço Escolar (Pacote Anual 2027)") + "<br><b>Aluno(a):</b> " + esc(c.aluno || "") +
     "<br><b>Código de verificação:</b> " + esc(c.codigo) + "<br><b>Situação:</b> " + (c.status == "assinado" ? "Assinado por todas as partes em " + esc(dataHora(c.assinado_em)) : "Assinatura em andamento") + "</p>" +
     "<p class='hash'><b>Hash SHA-256 do documento:</b> " + esc(c.documento_hash || "") + "<br><b>Hash SHA-256 do conjunto assinado:</b> " + esc(c.hash_final || "(gerado ao final das assinaturas)") + "</p>" +
     "<table>" + linhas + "</table>" +

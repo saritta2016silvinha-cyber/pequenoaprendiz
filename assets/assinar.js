@@ -15,6 +15,7 @@
     try { C = await api("sign_get", { token: TOKEN }); } catch (e) { return falha(e.message); }
     q("#carregando").style.display = "none"; q("#conteudo").style.display = "block";
     q("#codigo").textContent = C.codigo; q("#aluno").textContent = C.aluno || "";
+    if (C.tipo == "rescisao") { q("#rot").textContent = "Termo de rescisão"; q("#h-tit").textContent = "Assinatura do termo de rescisão"; [].forEach.call(document.querySelectorAll(".rot-doc"), function (e) { e.textContent = "termo de rescisão"; }); document.title = "Assinar termo de rescisão · Espaço Pequeno Aprendiz"; }
     if (C.tipo == "aditivo") { q("#rot").textContent = "Termo aditivo"; q("#h-tit").textContent = "Assinatura do termo aditivo"; [].forEach.call(document.querySelectorAll(".rot-doc"), function (e) { e.textContent = "termo aditivo"; }); document.title = "Assinar termo aditivo · Espaço Pequeno Aprendiz"; }
     q("#doc").innerHTML = C.documento;
     var pend = C.signatarios.filter(function (s) { return !s.assinado; });
@@ -31,7 +32,7 @@
     }).join("") + "<li><span><b>Contratada</b> · Espaço Pequeno Aprendiz</span>" + (C.contratada_assinou ? "<span class='ok-txt'>Assinou</span>" : "<span class='mini'>pendente</span>") + "</li>";
   }
 
-  function nomeDoc() { return (C.tipo == "aditivo" ? "Termo_aditivo_" : "Contrato_") + C.codigo; }
+  function nomeDoc() { return (C.tipo == "aditivo" ? "Termo aditivo " : C.tipo == "rescisao" ? "Termo de rescisão " : "Contrato ") + C.codigo; }
   q("#b-imprimir").onclick = function () { imprimir(documentoHTML(C.documento, { titulo: nomeDoc() }), nomeDoc()); };
 
   q("#b-codigo").onclick = async function () {
@@ -62,13 +63,14 @@
   function concluido(agora) {
     ["p-ler", "p-ident", "p-assinar"].forEach(function (p) { passo(p, false); });
     passo("p-fim"); rSigs();
-    var todos = C.status == "assinado", ad = C.tipo == "aditivo", nome = ad ? "termo aditivo" : "contrato";
+    var todos = C.status == "assinado", ad = C.tipo == "aditivo" || C.tipo == "rescisao", nome = C.tipo == "aditivo" ? "termo aditivo" : C.tipo == "rescisao" ? "termo de rescisão" : "contrato";
     q("#fim-t").textContent = agora ? "Assinatura registrada!" : (todos ? "Documento assinado" : "Assinatura em andamento");
     q("#fim-txt").innerHTML = (agora ? "Sua assinatura foi registrada com sucesso. " : "") +
       (todos ? "O " + nome + " foi assinado por todas as partes." : "O " + nome + " aguarda a assinatura das demais partes; você não precisa fazer mais nada nesta etapa.") +
       "<br>Código de verificação: <b>" + esc(C.codigo) + "</b>";
     var pg = q("#pagar"), p1 = C.primeira_parcela;
-    if (ad) pg.innerHTML = "<div class='resumo'>Os novos valores das parcelas passam a valer conforme o termo, " + (todos ? "e já foram atualizados." : "assim que a escola concluir as assinaturas.") + "</div>";
+    if (C.tipo == "rescisao") pg.innerHTML = "<div class='resumo'>O contrato é encerrado conforme o termo " + (todos ? "e as parcelas em aberto foram canceladas. Eventual saldo ou restituição segue a Cláusula Terceira do termo." : "assim que todas as partes assinarem.") + "</div>";
+    else if (ad) pg.innerHTML = "<div class='resumo'>Os novos valores das parcelas passam a valer conforme o termo, " + (todos ? "e já foram atualizados." : "assim que a escola concluir as assinaturas.") + "</div>";
     else if (p1 && p1.status == "pago") pg.innerHTML = "<div class='sucesso'><b>1ª parcela paga.</b> Seu contrato está valendo. Bem-vindo(a) ao Espaço Pequeno Aprendiz!</div>";
     else {
       var valor = p1 ? p1.valor : (C.forma == "vista" ? C.valor_total : C.valor_parcela), venc = p1 ? p1.vencimento : "";
@@ -80,7 +82,7 @@
     }
     q("#b-verif").href = urlVerificar(C.codigo);
     q("#b-copia").onclick = function () {
-      imprimir(documentoHTML(C.documento, { titulo: nomeDoc(), codigo: C.codigo, rotulo: ad ? "Termo aditivo" : "Contrato", manifesto: manifestoHTML(C, C.assinaturas || []) }), nomeDoc());
+      imprimir(documentoHTML(C.documento, { titulo: nomeDoc(), codigo: C.codigo, rotulo: C.tipo == "aditivo" ? "Termo aditivo" : C.tipo == "rescisao" ? "Termo de rescisão" : "Contrato", manifesto: manifestoHTML(C, C.assinaturas || []) }), nomeDoc());
       toast("Na janela de impressão, escolha \"Salvar como PDF\".");
     };
     q("#b-wa").onclick = function () { wa("", "Minha via do " + nome + " do Espaço Pequeno Aprendiz (aluno(a) " + (C.aluno || "") + "): " + location.href + " · Verificação: " + urlVerificar(C.codigo)); };

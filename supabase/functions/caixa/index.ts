@@ -15,6 +15,9 @@ async function membroFinanceiro(req: Request) {
   if (error || !data.user) throw new Err("Sessão expirada. Entre novamente.", 401);
   const { data: a } = await db.from("admins").select("*").eq("user_id", data.user.id).maybeSingle();
   if (!a || !a.ativo) throw new Err("Usuário sem acesso.", 403);
+  const fatores = (data.user.factors || []).filter((f: any) => f.status === "verified");
+  let nivel = "aal1"; try { nivel = JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal || "aal1"; } catch { /* token sem aal */ }
+  if (fatores.length && nivel !== "aal2") throw new Err("Confirme a verificação em duas etapas para continuar.", 401);
   if (!(a.papel === "superadmin" || a.papel === "admin" || a.permissoes?.financeiro)) throw new Err("Seu usuário não tem permissão para registrar pagamentos.", 403);
   return a;
 }

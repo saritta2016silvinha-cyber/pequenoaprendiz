@@ -33,11 +33,13 @@
   function calc(d, opt) {
     var i = s(d, "pacote"); if (i === "" || !PACOTES[+i]) return null;
     var pk = PACOTES[+i], forma = s(d, "forma") == "vista" ? "vista" : "parc";
-    var total = (opt && opt.fixo) ? pk[3] : (num(s(d, "vtotal")) || pk[3]);
+    var base = (opt && opt.fixo) ? pk[3] : (num(s(d, "vtotal")) || pk[3]);
+    var dp = (opt && opt.fixo) ? 0 : Math.min(100, Math.max(0, num(s(d, "desc_pct"))));
+    var total = dp ? Math.round(base * (1 - dp / 100) * 100) / 100 : base;
     var n = forma == "vista" ? 1 : Math.min(12, Math.max(1, +s(d, "nparc") || 12));
     var mi = Math.min(11, Math.max(0, +s(d, "mes_ini") || 0));
     var parc = Math.round(total / n * 100) / 100, mf = mi + n - 1;
-    return { pk: pk, idx: +i, forma: forma, total: total, n: n, parc: parc, mi: mi, mf: mf, dia: +s(d, "diavenc") || 10, dif: Math.round((total - parc * n) * 100) / 100 };
+    return { pk: pk, idx: +i, forma: forma, total: total, n: n, parc: parc, mi: mi, mf: mf, dia: +s(d, "diavenc") || 10, dif: Math.round((total - parc * n) * 100) / 100, base: base, desc: dp };
   }
   function valores(d, opt) {
     var c = calc(d, opt), V = {}, i;
@@ -56,9 +58,11 @@
     for (i = 1; i <= 8; i++) V["PK" + i] = (c && c.idx == i - 1) ? X : O;
     if (c) {
       V.PACOTE = "Pequeno Aprendiz " + c.pk[0]; V.VTOTAL = brl(c.total); V.VEXT = extenso(c.total);
+      var DT = { irmao: "desconto para irmãos", indicacao: "desconto por indicação", outro: "desconto" };
+      V.DESCONTO = c.desc ? " O valor total já considera " + (DT[s(d, "desc_tipo")] || "desconto") + " de " + String(c.desc).replace(".", ",") + "% sobre o valor de R$ " + brl(c.base) + ", concedido por liberalidade da CONTRATADA." : "";
       if (c.forma == "vista") { V.FP_VISTA = X; V.FP_PARC = O; V.DT_VISTA = dmy(s(d, "dt_vista")) || "____/____/2027"; V.NPARC = V.VPARC = V.DIAVENC = V.MES_INI = V.MES_FIM = NA; }
       else { V.FP_VISTA = O; V.FP_PARC = X; V.DT_VISTA = NA; V.NPARC = String(c.n); V.VPARC = brl(c.parc); V.DIAVENC = String(c.dia); V.MES_INI = MESES[c.mi]; V.MES_FIM = MESES[Math.min(c.mf, 11)]; }
-    } else { V.PACOTE = L(22); V.VTOTAL = L(14); V.VEXT = L(40); V.FP_VISTA = O; V.FP_PARC = O; V.DT_VISTA = "____/____/2027"; V.NPARC = L(6); V.VPARC = L(14); V.DIAVENC = L(6); V.MES_INI = L(14); V.MES_FIM = L(14); }
+    } else { V.DESCONTO = ""; V.PACOTE = L(22); V.VTOTAL = L(14); V.VEXT = L(40); V.FP_VISTA = O; V.FP_PARC = O; V.DT_VISTA = "____/____/2027"; V.NPARC = L(6); V.VPARC = L(14); V.DIAVENC = L(6); V.MES_INI = L(14); V.MES_FIM = L(14); }
     var dt = s(d, "dt_ass");
     if (dt) { var p = dt.split("-"); V.DIA = String(+p[2]); V.MES = MESES[+p[1] - 1]; V.ANO = p[0]; } else { V.DIA = L(6); V.MES = L(20); V.ANO = L(8); }
     var mesmo = d["#rl_mesmo"] !== false;

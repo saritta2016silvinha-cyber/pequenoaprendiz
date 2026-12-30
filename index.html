@@ -4,52 +4,72 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Painel · Espaço Pequeno Aprendiz</title>
-<link rel="icon" href="/assets/logo.png">
+<title>Pequeno Aprendiz · Gestão escolar</title>
+<link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
 
 <!-- LOGIN -->
 <div id="v-login" class="login-wrap" hidden>
-  <div class="login">
-    <div class="logo"><img src="/assets/logo.png" alt=""><div><b>Espaço Pequeno Aprendiz</b><span>Sistema de gestão · Contratos 2027</span></div></div>
-    <div id="box-login">
-      <h2>Entrar</h2>
-      <form id="f-login">
-        <div style="margin-bottom:10px"><label>E-mail</label><input type="email" id="l-email" required autocomplete="username"></div>
-        <div style="margin-bottom:16px"><label>Senha</label><input type="password" id="l-senha" required autocomplete="current-password"></div>
-        <button class="b1" type="submit" style="width:100%">Entrar</button>
-      </form>
-    </div>
-    <div id="box-primeiro" hidden>
-      <h2>Primeiro acesso</h2>
-      <p class="sub">Crie o usuário administrador. Esta tela só aparece uma vez.</p>
-      <form id="f-primeiro">
-        <div style="margin-bottom:10px"><label>Nome</label><input id="p-nome" required></div>
-        <div style="margin-bottom:10px"><label>E-mail</label><input type="email" id="p-email" required></div>
-        <div style="margin-bottom:14px"><label>Senha (mínimo 8 caracteres)</label><input type="password" id="p-senha" minlength="8" required autocomplete="new-password"></div>
-        <button class="b1" type="submit" style="width:100%">Criar acesso</button>
-      </form>
-    </div>
-    <div id="box-senha" hidden>
-      <h2>Crie sua senha</h2>
-      <p class="sub">Por segurança, troque a senha provisória antes de continuar.</p>
-      <form id="f-senha">
-        <div style="margin-bottom:10px"><label>Nova senha (mínimo 8 caracteres)</label><input type="password" id="s-nova" minlength="8" required autocomplete="new-password"></div>
-        <div style="margin-bottom:14px"><label>Repita a nova senha</label><input type="password" id="s-nova2" minlength="8" required autocomplete="new-password"></div>
-        <button class="b1" type="submit" style="width:100%">Salvar e entrar</button>
-      </form>
-    </div>
+  <div class="login-card">
+    <aside class="login-marca">
+      <img src="/assets/logo-t.png" alt="Espaço Pequeno Aprendiz">
+      <h1>Sistema de gestão escolar</h1>
+      <p>Contratos, assinaturas eletrônicas, frequência e financeiro em um só lugar.</p>
+      <ul><li>Assinatura eletrônica com verificação por QR code</li><li>Controle de pagamentos integrado ao Asaas</li><li>Acesso por perfil e registro de auditoria</li></ul>
+      <small>Espaço Pequeno Aprendiz · Betânia/PE</small>
+    </aside>
+    <section class="login-form">
+      <div id="box-login">
+        <h2>Acesse sua conta</h2><p class="sub">Use o e-mail e a senha cadastrados pela administração.</p>
+        <form id="f-login">
+          <div class="campo"><label>E-mail</label><input type="email" id="l-email" required autocomplete="username" placeholder="nome@exemplo.com"></div>
+          <div class="campo"><label>Senha</label><div class="senha"><input type="password" id="l-senha" required autocomplete="current-password" placeholder="Sua senha"><button type="button" class="ver" data-ver="l-senha">Mostrar</button></div></div>
+          <button class="b1 grande" type="submit">Entrar</button>
+          <button class="link" type="button" id="esqueci">Esqueci minha senha</button>
+        </form>
+      </div>
+      <div id="box-mfa" hidden>
+        <h2>Verificação em duas etapas</h2><p class="sub">Digite o código de 6 números do seu aplicativo autenticador (Google Authenticator, Microsoft Authenticator ou similar).</p>
+        <form id="f-mfa"><div class="campo"><label>Código</label><input id="m-cod" inputmode="numeric" maxlength="6" autocomplete="one-time-code" class="codigo" required></div>
+          <button class="b1 grande" type="submit">Confirmar</button><button class="link" type="button" id="mfa-sair">Voltar</button></form>
+      </div>
+      <div id="box-esqueci" hidden>
+        <h2>Recuperar senha</h2><p class="sub">Enviaremos um link para o seu e-mail. Ao abrir o link, você cria uma nova senha.</p>
+        <form id="f-esqueci"><div class="campo"><label>E-mail</label><input type="email" id="e-email" required></div>
+          <button class="b1 grande" type="submit">Enviar link</button><button class="link" type="button" id="esqueci-voltar">Voltar ao login</button></form>
+      </div>
+      <div id="box-primeiro" hidden>
+        <h2>Primeiro acesso</h2>
+        <p class="sub">Crie o usuário administrador. Esta tela só aparece uma vez.</p>
+        <form id="f-primeiro">
+          <div class="campo"><label>Nome</label><input id="p-nome" required></div>
+          <div class="campo"><label>E-mail</label><input type="email" id="p-email" required></div>
+          <div class="campo"><label>Senha (mínimo 8 caracteres)</label><input type="password" id="p-senha" minlength="8" required autocomplete="new-password"></div>
+          <button class="b1 grande" type="submit">Criar acesso</button>
+        </form>
+      </div>
+      <div id="box-senha" hidden>
+        <h2>Crie sua senha</h2>
+        <p class="sub">Defina uma senha pessoal para continuar.</p>
+        <form id="f-senha">
+          <div class="campo"><label>Nova senha (mínimo 8 caracteres)</label><input type="password" id="s-nova" minlength="8" required autocomplete="new-password"></div>
+          <div class="campo"><label>Repita a nova senha</label><input type="password" id="s-nova2" minlength="8" required autocomplete="new-password"></div>
+          <button class="b1 grande" type="submit">Salvar e entrar</button>
+        </form>
+      </div>
+      <p class="rodape-login">&#128274; Conexão segura · acesso restrito a usuários autorizados</p>
+    </section>
   </div>
 </div>
 
 <!-- SISTEMA -->
 <div id="app" class="layout" hidden>
   <aside class="side">
-    <div class="marca"><div class="lg"><img src="/assets/logo.png" alt="Espaço Pequeno Aprendiz"></div><div><small>Espaço</small><b>Pequeno Aprendiz</b><span>Gestão escolar · 2027</span></div></div>
+    <div class="marca"><img src="/assets/logo-t.png" alt="Espaço Pequeno Aprendiz"><span>Gestão escolar · 2027</span></div>
     <nav id="nav"></nav>
-    <div class="usuario"><div class="av" id="u-av">?</div><div class="info"><b id="u-nome"></b><span id="u-papel"></span></div><button type="button" id="sair">Sair</button></div>
+    <div class="usuario" id="u-conta" title="Minha conta"><div class="av" id="u-av">?</div><div class="info"><b id="u-nome"></b><span id="u-papel"></span></div><button type="button" id="sair">Sair</button></div>
   </aside>
   <div class="conteudo">
     <header class="hdr"><button class="menu" type="button" id="menu">&#9776;</button><div><h1 id="titulo">Painel</h1><p id="subtitulo"></p></div><div class="dir" id="hdr-dir"></div></header>
@@ -155,6 +175,9 @@
   <div><label>Pacote</label><select name="pacote" id="pacote"><option value="">Selecione</option></select></div>
   <div><label>Forma de pagamento</label><select name="forma" id="forma"><option value="parc">Parcelado</option><option value="vista">À vista</option></select></div>
   <div><label>Valor total (R$)</label><input name="vtotal" id="vtotal" inputmode="decimal" placeholder="preenchido pelo pacote"></div>
+  <div><label>Desconto</label><select name="desc_tipo" id="desc_tipo"><option value="">Sem desconto</option><option value="irmao">Irmãos</option><option value="indicacao">Indicação</option><option value="outro">Outro</option></select></div>
+  <div class="dsc"><label>Percentual de desconto (%)</label><input name="desc_pct" id="desc_pct" inputmode="decimal" placeholder="ex.: 10"></div>
+  <div class="dsc-ind"><label>Indicado por (contrato)</label><select name="desc_ref" id="desc_ref"><option value="">Selecione</option></select></div>
   <div class="pv"><label>Data do pagamento à vista</label><input name="dt_vista" type="date"></div>
   <div class="pp"><label>Nº de parcelas</label><select name="nparc" id="nparc"></select></div>
   <div class="pp"><label>Dia do vencimento</label><select name="diavenc" id="diavenc"></select></div>
@@ -284,6 +307,27 @@
   <section><h2>Maiores débitos em aberto</h2><div class="tw" style="box-shadow:none"><table class="ctl"><thead><tr><th>Aluno(a) / responsável</th><th class="c">Parcelas em atraso</th><th class="r">Valor</th><th>Mais antiga</th><th></th></tr></thead><tbody id="fin-dev"></tbody></table></div></section>
 </div>
 
+<!-- DESPESAS -->
+<div class="view" id="v-desp">
+  <div class="kpis" id="dp-kpis"></div>
+  <div class="tools">
+    <select id="dp-mes"></select><select id="dp-cat"><option value="">Todas as categorias</option></select>
+    <span class="esp"></span><button type="button" class="b3 sm" id="dp-csv">Exportar CSV</button><button type="button" class="b1 sm" id="dp-novo">+ Lançar despesa</button>
+  </div>
+  <div class="tw"><table class="ctl"><thead><tr><th>Data</th><th>Categoria</th><th>Descrição</th><th>Forma</th><th class="r">Valor</th><th></th></tr></thead><tbody id="t-desp"></tbody></table></div>
+</div>
+
+<!-- AUDITORIA -->
+<div class="view" id="v-aud">
+  <div class="tools">
+    <select id="au-tab"><option value="">Todas as áreas</option><option value="contratos">Contratos</option><option value="parcelas">Parcelas</option><option value="despesas">Despesas</option><option value="admins">Usuários</option><option value="config">Configurações</option><option value="config_publica">Preferências</option><option value="horarios">Horários</option><option value="pre_matriculas">Pré-matrículas</option><option value="convites">Solicitações</option><option value="comunicados">Comunicados</option><option value="modelos">Modelo do contrato</option></select>
+    <select id="au-usu"><option value="">Todos os usuários</option></select>
+    <input type="date" id="au-de"><input type="date" id="au-ate"><span class="esp"></span><button type="button" class="b3 sm" id="au-csv">Exportar CSV</button>
+  </div>
+  <div class="tw"><table class="ctl"><thead><tr><th>Data e hora</th><th>Usuário</th><th>Área</th><th>Ação</th><th>Alterações</th><th>Aparelho</th></tr></thead><tbody id="t-aud"></tbody></table></div>
+  <p class="sub" style="margin-top:8px">Mostra os 300 registros mais recentes do filtro. Ações automáticas do sistema aparecem como "Sistema".</p>
+</div>
+
 <!-- HORÁRIOS E VAGAS -->
 <div class="view" id="v-hor">
   <div class="kpis" id="hor-kpis"></div>
@@ -335,6 +379,17 @@
     <p class="sub" style="margin-top:10px" id="c-modelo"></p>
     <div class="acoes"><button type="button" class="b1 sm" id="c-modelo-ed">Editar o texto do modelo de contrato</button><button type="button" class="b3 sm" id="c-modelo-rest">Restaurar o modelo original</button></div>
   </section>
+  <section><h2>Descontos</h2>
+    <div class="g">
+      <div><label>Desconto para irmãos (%)</label><input id="c-d-irmao" inputmode="decimal"></div>
+      <div><label>Desconto por indicação (%)</label><input id="c-d-ind" inputmode="decimal"></div>
+    </div>
+    <p class="sub" style="margin-top:8px">Sugeridos no formulário do contrato. O percentual pode ser ajustado em cada contrato e aparece no texto do item 3.2.</p>
+  </section>
+  <section><h2>Segurança</h2>
+    <div class="g"><div><label>Encerrar a sessão após inatividade</label><select id="c-inat"><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option></select></div></div>
+    <p class="sub" style="margin-top:8px">A verificação em duas etapas é ativada por cada usuário em "Minha conta" (clique no seu nome, no rodapé do menu).</p>
+  </section>
   <div class="acoes"><button type="button" class="b1" id="c-salvar">Salvar configurações</button></div>
 </div>
 
@@ -358,5 +413,6 @@
 <script src="/assets/core.js"></script>
 <script src="/assets/common.js"></script>
 <script src="/assets/painel.js"></script>
+<script src="/assets/painel2.js"></script>
 </body>
 </html>

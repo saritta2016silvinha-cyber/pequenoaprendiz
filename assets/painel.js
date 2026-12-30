@@ -32,12 +32,15 @@ var IC = {
   pen: "M12 20h9 M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z",
   link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7 M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
   lista: "M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01",
-  ok: "M20 6 9 17l-5-5"
+  ok: "M20 6 9 17l-5-5",
+  desp: "M3 7h18v12H3z M3 11h18 M16 15h2 M7 3l3 4 M17 3l-3 4",
+  aud: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4",
+  dec: "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5 M9 15l2 2 4-4"
 };
 function ic(n) { return "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='" + IC[n] + "'/></svg>"; }
 
 // ===================== estado e permissões =====================
-var BODY = MODELO.body, BODY_VER = MODELO.versao, ME = null, CFG = {}, VIEW = "painel", EDIT = null;
+var CFGP = {}, BODY = MODELO.body, BODY_VER = MODELO.versao, ME = null, CFG = {}, VIEW = "painel", EDIT = null;
 var DB = { contratos: [], ass: [], parcelas: [], horarios: [], ocup: {}, pre: [], conv: [], alunos: [] };
 var NOME_PAPEL = { superadmin: "Administrador do sistema", admin: "Administrador", professor: "Professor(a)" };
 var PERMS = [["contratos", "Contratos e matrículas", "Ver, criar e enviar contratos, termos aditivos e links de matrícula"],
@@ -56,12 +59,14 @@ var VIEWS = [
   ["freq", "Frequência", "freq", "frequencia", "Pedagógico"],
   ["hor", "Horários e vagas", "hor", "*vagas", "Pedagógico"],
   ["pag", "Pagamentos", "pag", "financeiro", "Financeiro"],
+  ["desp", "Despesas", "desp", "financeiro", "Financeiro"],
   ["fin", "Relatório financeiro", "fin", "financeiro", "Financeiro"],
   ["usu", "Usuários", "usu", "admin", "Sistema"],
-  ["config", "Configurações", "cfg", "admin", "Sistema"]];
+  ["config", "Configurações", "cfg", "admin", "Sistema"],
+  ["aud", "Auditoria", "aud", "admin", "Sistema"]];
 var SUBT = { painel: "Resumo da escola em tempo real", pre: "Pedidos de vaga recebidos pelo link público", autop: "Contratos preenchidos e assinados pelo próprio contratante", contratos: "Controle dos contratos, assinaturas e entregas",
   novo: "Preencha os dados do contrato", freq: "Chamada diária e relatório mensal (item 3.6)", hor: "Turmas, capacidade e lista de espera",
-  pag: "Parcelas, baixas e lembretes", fin: "Previsto, recebido, inadimplência e previsão de caixa", usu: "Acessos e permissões", config: "Integrações e dados gerais" };
+  pag: "Parcelas, baixas e lembretes", fin: "Previsto, recebido, inadimplência e previsão de caixa", usu: "Acessos e permissões", config: "Integrações e dados gerais", desp: "Saídas do caixa por categoria", aud: "Quem alterou o quê, quando e de qual aparelho" };
 function podeView(x) { var p = x[3]; if (!p) return true; if (p == "admin") return ME.full; if (p == "*vagas") return pode("vagas") || pode("contratos") || pode("frequencia"); return pode(p); }
 
 function montarMenu() {
@@ -90,10 +95,12 @@ async function recarregar() {
   t.push(pode("prematriculas") ? seg(sb.from("pre_matriculas").select("*").order("created_at", { ascending: false })) : []);
   t.push(pode("contratos") ? seg(sb.from("convites").select("*").order("created_at", { ascending: false }).limit(60)) : []);
   t.push(pode("contratos") || pode("frequencia") ? seg(sb.rpc("alunos_ativos")) : []);
+  t.push(pode("financeiro") ? seg(sb.from("despesas").select("*").order("data", { ascending: false })) : []);
+  t.push(seg(sb.from("config_publica").select("chave,valor")));
   var r = await Promise.all(t);
   DB.contratos = r[0]; DB.ass = r[1]; DB.parcelas = r[2]; DB.horarios = r[3]; DB.ocup = {};
   r[4].forEach(function (o) { DB.ocup[o.horario_id] = Number(o.ocupadas); });
-  DB.pre = r[5]; DB.conv = r[6]; DB.alunos = r[7];
+  DB.pre = r[5]; DB.conv = r[6]; DB.alunos = r[7]; DB.desp = r[8]; CFGP = {}; r[9].forEach(function (x) { CFGP[x.chave] = x.valor; }); armarInatividade();
   preencherHorarios();
   badge("pre", DB.pre.filter(function (p) { return p.status == "nova"; }).length);
   badge("contratos", Cs().filter(function (c) { return c.status == "enviado"; }).length);
@@ -104,7 +111,8 @@ function Cs() { return DB.contratos.filter(function (c) { return (c.tipo || "con
 function contrato(id) { return DB.contratos.filter(function (c) { return c.id == id; })[0]; }
 function assDe(id) { return DB.ass.filter(function (a) { return a.contrato_id == id; }); }
 function parcDe(id) { return DB.parcelas.filter(function (p) { return p.contrato_id == id && p.status != "cancelado"; }).sort(function (a, b) { return a.numero - b.numero; }); }
-function aditivosDe(id) { return DB.contratos.filter(function (c) { return c.pai_id == id; }); }
+function aditivosDe(id) { return DB.contratos.filter(function (c) { return c.pai_id == id && c.tipo == "aditivo"; }); }
+function rescisoesDe(id) { return DB.contratos.filter(function (c) { return c.pai_id == id && c.tipo == "rescisao"; }); }
 function horario(id) { return DB.horarios.filter(function (h) { return h.id == id; })[0]; }
 function nomeHor(h) { return h ? h.nome + (h.dias ? " · " + h.dias : "") + (h.hora_ini ? " · " + h.hora_ini + (h.hora_fim ? " às " + h.hora_fim : "") : "") : ""; }
 function papeis(c) { var p = ["contratante1"]; if (String((c.dados || {}).c2_nome || "").trim()) p.push("contratante2"); p.push("contratada"); return p; }
@@ -115,6 +123,7 @@ function situacao(c) {
   if (c.status == "rascunho") return ["cz", "Rascunho"];
   if (c.status == "enviado") return ["ass", "Aguardando assinatura"];
   if (c.tipo == "aditivo") return ["ok", "Assinado e aplicado"];
+  if (c.tipo == "rescisao") return ["cz", "Rescisão assinada"];
   if (!pode("financeiro")) return ["ok", "Assinado"];
   if (primeiraPaga(c)) return ["ok", "Assinado e válido"];
   if (hojeISO() > limitePagto(c)) return ["venc", "Assinado, 1ª parcela vencida"];
@@ -142,6 +151,7 @@ function mostrar(vw) {
   if (vw == "config") carregarConfig();
   if (vw == "usu") carregarUsuarios();
   if (vw == "freq") carregarChamada();
+  if (vw == "aud") carregarAuditoria();
   render(); window.scrollTo(0, 0);
 }
 document.addEventListener("click", function (e) {
@@ -153,6 +163,7 @@ function render() {
   if (VIEW == "contratos") renderContratos();
   if (VIEW == "pag") renderPagamentos();
   if (VIEW == "fin") renderFinanceiro();
+  if (VIEW == "desp") renderDespesas();
   if (VIEW == "pre") renderPre();
   if (VIEW == "autop") renderConvites();
   if (VIEW == "hor") renderHorarios();
@@ -161,11 +172,12 @@ function render() {
 }
 
 // ===================== login =====================
-function tela(id) { ["box-login", "box-primeiro", "box-senha"].forEach(function (b) { q("#" + b).hidden = b != id; }); q("#v-login").hidden = false; q("#app").hidden = true; }
+function tela(id) { ["box-login", "box-primeiro", "box-senha", "box-mfa", "box-esqueci"].forEach(function (b) { q("#" + b).hidden = b != id; }); q("#v-login").hidden = false; q("#app").hidden = true; }
 async function iniciar() {
   try {
     var s = await sb.auth.getSession();
-    if (s.data.session) { try { return entrar(await api("me")); } catch (e) { await sb.auth.signOut(); } }
+    if (RECUP) return tela("box-senha");
+    if (s.data.session) { if (await precisaMfa()) return tela("box-mfa"); try { return entrar(await api("me")); } catch (e) { await sb.auth.signOut(); } }
     var st = await api("status");
     tela(st.temAdmin ? "box-login" : "box-primeiro");
   } catch (e) { erro(e); tela("box-login"); }
@@ -196,6 +208,7 @@ q("#f-login").onsubmit = async function (e) {
   e.preventDefault();
   var r = await sb.auth.signInWithPassword({ email: q("#l-email").value.trim(), password: q("#l-senha").value });
   if (r.error) return toast("E-mail ou senha incorretos.");
+  if (await precisaMfa()) { tela("box-mfa"); setTimeout(function () { q("#m-cod").focus(); }, 100); return; }
   try { entrar(await api("me")); } catch (er) { erro(er); await sb.auth.signOut(); }
 };
 q("#f-primeiro").onsubmit = async function (e) {
@@ -211,7 +224,7 @@ q("#f-senha").onsubmit = async function (e) {
   var a = q("#s-nova").value, b = q("#s-nova2").value;
   if (a.length < 8) return toast("A senha precisa ter pelo menos 8 caracteres.");
   if (a != b) return toast("As senhas não conferem.");
-  try { var r = await sb.auth.updateUser({ password: a }); if (r.error) throw r.error; await api("senha_ok"); toast("Senha alterada."); entrar(await api("me")); } catch (er) { erro(er); }
+  try { var r = await sb.auth.updateUser({ password: a }); if (r.error) throw r.error; RECUP = false; try { history.replaceState(null, "", location.pathname); } catch (e3) { } if (await precisaMfa()) return tela("box-mfa"); await api("senha_ok"); toast("Senha alterada."); entrar(await api("me")); } catch (er) { erro(er); }
 };
 q("#sair").onclick = async function () { await sb.auth.signOut(); location.hash = ""; location.reload(); };
 
@@ -335,7 +348,7 @@ q("#t-contratos").addEventListener("change", async function (e) {
   var mi = q("#mes_ini"); MESES.forEach(function (m, i) { var o3 = document.createElement("option"); o3.value = i; o3.textContent = m; mi.appendChild(o3); });
 })();
 function formDados() { var o = {}; [].forEach.call(f.elements, function (e) { if (e.type == "checkbox") { if (e.id) o["#" + e.id] = e.checked; } else if (e.name) o[e.name] = e.value; }); return o; }
-function carregarForm(o) { f.reset(); var em = q("#s_emerg_mesmo"); if (em) em.checked = false; q("#rl_mesmo").checked = true; q("#nparc").value = 12; q("#diavenc").value = 5;
+function carregarForm(o) { f.reset(); if (window.opcoesIndicacao && ME) opcoesIndicacao(); var em = q("#s_emerg_mesmo"); if (em) em.checked = false; q("#rl_mesmo").checked = true; q("#nparc").value = 12; q("#diavenc").value = 5;
   var dvs = q("#diavenc"); if (o.diavenc && !dvs.querySelector("option[value='" + o.diavenc + "']")) { var ox = document.createElement("option"); ox.value = o.diavenc; ox.textContent = "dia " + o.diavenc + " (valor anterior)"; dvs.appendChild(ox); } [].forEach.call(f.elements, function (e) { if (e.type == "checkbox") { if (("#" + e.id) in o) e.checked = o["#" + e.id]; } else if (e.name && (e.name in o)) e.value = o[e.name]; }); if (f._emerg) f._emerg(); resumo(); }
 function calc() { return CC.calc(formDados()); }
 function valores() { return CC.valores(formDados()); }
@@ -348,8 +361,9 @@ function resumo() {
   qa(".rl").forEach(function (e) { e.style.display = q("#rl_mesmo").checked ? "none" : ""; });
   var sd = q("#s_saudavel").checked; qa("input.sau").forEach(function (e) { e.disabled = sd; e.placeholder = sd ? (e.name == "s_medc" ? "Nenhum" : "Nenhuma") : ""; });
   marcarObrigatorios(f, obgPainel());
+  var dtp = v("desc_tipo"); qa(".dsc").forEach(function (e) { e.style.display = dtp ? "" : "none"; }); qa(".dsc-ind").forEach(function (e) { e.style.display = dtp == "indicacao" ? "" : "none"; });
   if (!c) { el.textContent = "Selecione o pacote."; return; }
-  var t = "<b>Pequeno Aprendiz " + c.pk[0] + "</b>: total R$ " + brl(c.total) + " (" + CC.extenso(c.total) + "). ";
+  var t = "<b>Pequeno Aprendiz " + c.pk[0] + "</b>: total R$ " + brl(c.total) + " (" + CC.extenso(c.total) + ")" + (c.desc ? ", já com desconto de " + String(c.desc).replace(".", ",") + "% sobre R$ " + brl(c.base) : "") + ". ";
   if (c.forma == "vista") t += "Pagamento à vista.";
   else {
     t += c.n + "x de R$ " + brl(c.parc) + ", vencendo no dia " + c.dia + ", de " + MESES[c.mi] + " a " + (MESES[c.mf] || "?") + " de 2027.";
@@ -363,7 +377,10 @@ function resumo() {
   el.innerHTML = t;
 }
 f.addEventListener("input", resumo);
-f.addEventListener("change", function (e) { if (e.target.id == "pacote") { var c = PACOTES[+e.target.value]; if (c) q("#vtotal").value = brl(c[3]); } resumo(); });
+f.addEventListener("change", function (e) {
+  if (e.target.id == "pacote") { var c = PACOTES[+e.target.value]; if (c) q("#vtotal").value = brl(c[3]); }
+  if (e.target.id == "desc_tipo") { var dt = e.target.value; q("#desc_pct").value = dt == "irmao" ? (CFGP.desc_irmao || "10") : dt == "indicacao" ? (CFGP.desc_indicacao || "5") : dt ? q("#desc_pct").value : ""; if (dt == "indicacao") opcoesIndicacao(); }
+  resumo(); });
 function obgPainel() { return listaObrigatorios(f, { horario: DB.horarios.some(function (h) { return h.ativo; }), data: true }); }
 function checarCompleto() {
   var falta = conferirObrigatorios(f, obgPainel());
@@ -442,11 +459,11 @@ document.addEventListener("click", function (e) {
   var l = e.target.closest("[data-lembrete]"); if (l) lembrete(l.dataset.lembrete);
 });
 function linkAssinatura(c) { return appUrl() + "/assinar?t=" + c.token; }
-function tituloDoc(c) { return c.tipo == "aditivo" ? "termo aditivo" : "contrato"; }
+function tituloDoc(c) { return c.tipo == "aditivo" ? "termo aditivo" : c.tipo == "rescisao" ? "termo de rescisão" : "contrato"; }
 
 async function abrirDetalhe(id) {
   var c = contrato(id); if (!c) return;
-  var adit = c.tipo == "aditivo", pai = adit ? contrato(c.pai_id) : null;
+  var adit = c.tipo == "aditivo" || c.tipo == "rescisao", pai = adit ? contrato(c.pai_id) : null;
   var s = situacao(c), a = assDe(id), ps = adit ? [] : parcDe(id), d = c.dados || {}, hoje = hojeISO();
   var ev = (await sb.from("eventos").select("tipo,detalhe,ip,created_at").eq("contrato_id", id).order("created_at", { ascending: false }).limit(40)).data || [];
   var com = (pode("financeiro") || pode("frequencia")) ? ((await sb.from("comunicados").select("id,tipo,titulo,referencia,token,enviado_em,canal,aberto_em,created_at,resumo").eq("contrato_id", id).order("created_at", { ascending: false })).data || []) : [];
@@ -466,9 +483,12 @@ async function abrirDetalhe(id) {
   if (!adit) A.push("<button class='b3 sm' data-a='word'>Word</button>");
   A.push(c.status == "rascunho" ? "<button class='b3 sm' data-a='pdf'>PDF</button>" : "<button class='b3 sm' data-a='pdfass'>PDF " + (c.status == "assinado" ? "assinado" : "com assinaturas até agora") + "</button>");
   if (!adit && c.status == "assinado" && c.forma == "parc") A.push("<button class='b1 sm' data-a='aditivo'>Termo aditivo (troca de pacote)</button>");
+  if (!adit && c.status != "rascunho") A.push("<button class='b6 sm' data-a='declaracao'>Emitir declaração</button>");
+  if (!adit && ME.full && c.status == "assinado" && !rescisoesDe(id).some(function (x) { return x.status != "cancelado"; })) A.push("<button class='b4 sm' data-a='rescisao'>Termo de rescisão</button>");
+  if (!adit && pode("financeiro") && DB.parcelas.some(function (p) { return p.contrato_id == id && p.obs == "cancelada_rescisao" && p.asaas_payment_id; })) A.push("<button class='b4 sm' data-a='asaas-canc'>Cancelar no Asaas as cobranças da rescisão</button>");
   if (!adit && pode("financeiro") && atrasadas.length) A.push("<button class='b4 sm' data-a='notificar'>Notificar inadimplência</button>");
   if (c.status == "enviado") A.push("<button class='b3 sm' data-a='rascunho'>" + (adit ? "Cancelar termo" : "Voltar para rascunho") + "</button>");
-  if (c.status != "cancelado" && !adit) A.push("<button class='b4 sm' data-a='cancelar'>Cancelar contrato</button>");
+  if (c.status != "cancelado" && !adit) A.push("<button class='b4 sm' data-a='cancelar'>" + (c.status == "assinado" ? "Cancelar sem termo" : "Cancelar contrato") + "</button>");
   if (c.status == "rascunho") A.push("<button class='b4 sm' data-a='excluir'>Excluir</button>");
   var sig = papeis(c).map(function (p) {
     var x = a.filter(function (y) { return y.papel == p; })[0], nome = p == "contratante1" ? d.c1_nome : p == "contratante2" ? d.c2_nome : (CFG.contratada_nome || "Contratada");
@@ -487,13 +507,13 @@ async function abrirDetalhe(id) {
   }
   var hsel = !adit && c.status != "cancelado" ? "<div style='max-width:360px;margin:6px 0'><label>Horário da turma</label><select id='det-h'><option value=''>A definir</option>" +
     DB.horarios.filter(function (h) { return h.ativo || h.id == c.horario_id; }).map(function (h) { return "<option value='" + h.id + "'" + (h.id == c.horario_id ? " selected" : "") + ">" + esc(nomeHor(h)) + " (" + (DB.ocup[h.id] || 0) + "/" + h.capacidade + ")</option>"; }).join("") + "</select></div>" : "";
-  var ads = adit ? "" : aditivosDe(id);
-  var adsH = ads && ads.length ? "<h4>Termos aditivos</h4><ul class='lista'>" + ads.map(function (x) { var s2 = situacao(x); return "<li><span><b>" + esc((x.aditivo || {}).pacote_anterior || "") + " &#8594; " + esc((x.aditivo || {}).novo_pacote || x.pacote) + "</b><span class='mini'>nº " + esc(x.codigo) + " · a partir de " + esc(MESES[(x.aditivo || {}).mes_inicio] || "") + " · R$ " + brl((x.aditivo || {}).novo_valor_parcela) + "/parcela</span></span><span><span class='st " + s2[0] + "'>" + s2[1] + "</span> <button class='b3 sm' data-det='" + x.id + "'>Abrir</button></span></li>"; }).join("") + "</ul>" : "";
+  var ads = adit ? "" : aditivosDe(id).concat(rescisoesDe(id));
+  var adsH = ads && ads.length ? "<h4>Termos vinculados</h4><ul class='lista'>" + ads.map(function (x) { var s2 = situacao(x); if (x.tipo == "rescisao") return "<li><span><b>Termo de rescisão</b><span class='mini'>nº " + esc(x.codigo) + " · protocolo " + dmy((x.aditivo || {}).protocolo) + " · saldo R$ " + brl((x.aditivo || {}).saldo) + "</span></span><span><span class='st " + (x.status == "assinado" ? "cz" : s2[0]) + "'>" + (x.status == "assinado" ? "Assinado" : s2[1]) + "</span> <button class='b3 sm' data-det='" + x.id + "'>Abrir</button></span></li>"; return "<li><span><b>" + esc((x.aditivo || {}).pacote_anterior || "") + " &#8594; " + esc((x.aditivo || {}).novo_pacote || x.pacote) + "</b><span class='mini'>nº " + esc(x.codigo) + " · a partir de " + esc(MESES[(x.aditivo || {}).mes_inicio] || "") + " · R$ " + brl((x.aditivo || {}).novo_valor_parcela) + "/parcela</span></span><span><span class='st " + s2[0] + "'>" + s2[1] + "</span> <button class='b3 sm' data-det='" + x.id + "'>Abrir</button></span></li>"; }).join("") + "</ul>" : "";
   var comH = com.length ? "<h4>Comunicados</h4><ul class='lista'>" + com.map(function (m) {
     return "<li><span><b>" + esc(m.titulo) + "</b><span class='mini'>" + dataHora(m.created_at).replace(" (horário de Brasília)", "") + (m.enviado_em ? " · enviado por " + (m.canal == "email" ? "e-mail" : "WhatsApp") : " · não enviado") + (m.aberto_em ? " · <b style='color:#17643c'>aberto pelo responsável em " + dataHora(m.aberto_em).replace(" (horário de Brasília)", "") + "</b>" : "") + "</span></span>" +
       "<span><a class='b3 sm' style='padding:6px 10px;font-size:12.5px' href='" + esc(appUrl() + "/doc?t=" + m.token) + "' target='_blank'>Ver</a> <button class='b5 sm' data-com-wa='" + m.id + "'>WhatsApp</button> <button class='b3 sm' data-com-mail='" + m.id + "'>E-mail</button></span></li>";
   }).join("") + "</ul>" : "";
-  var cab = adit ? "Termo aditivo nº " + esc(c.codigo) + " ao contrato nº " + esc(pai ? pai.codigo : "") : "Contrato nº " + esc(c.codigo) + " · " + esc(c.pacote || "") + (c.valor_total ? " · R$ " + brl(c.valor_total) : "");
+  var cab = adit ? (c.tipo == "rescisao" ? "Termo de rescisão nº " : "Termo aditivo nº ") + esc(c.codigo) + " do contrato nº " + esc(pai ? pai.codigo : "") : "Contrato nº " + esc(c.codigo) + " · " + esc(c.pacote || "") + (c.valor_total ? " · R$ " + brl(c.valor_total) : "");
   abrirModal("<div style='display:flex;justify-content:space-between;gap:10px;align-items:flex-start'><div><h3>" + esc(c.aluno || "(sem nome)") + "</h3><span class='st " + s[0] + "'>" + s[1] + "</span> <span class='mini' style='display:inline'>" + cab + "</span></div><button class='b3 sm' data-fechar>Fechar</button></div>" +
     (adit && pai ? "<p class='sub' style='margin-top:8px'><a href='#' data-det='" + pai.id + "'>Abrir o contrato principal</a></p>" : "") +
     "<div class='acoes'>" + A.join("") + "</div>" +
@@ -514,7 +534,7 @@ function rotuloEvento(e) {
     preenchido_pelo_cliente: "Preenchido pelo responsável no link de matrícula", criado_da_prematricula: "Criado a partir da pré-matrícula", aditivo_criado: "Termo aditivo criado (" + (d.para || "") + ")",
     aditivo_aplicado: "Termo aditivo aplicado: " + (d.pacote || "") + " (" + (d.parcelas || 0) + " parcela(s) recalculada(s))", notificacao_criada: "Notificação de débito gerada (R$ " + brl(d.total) + ")",
     comunicado_enviado: (d.tipo == "notificacao" ? "Notificação" : "Relatório de frequência") + " enviado(a) por " + (d.canal == "email" ? "e-mail" : "WhatsApp"),
-    comunicado_aberto: "Responsável abriu: " + (d.titulo || ""), pagamento_registrado: "Pagamento da parcela " + (d.parcela || "") + " registrado: R$ " + brl(d.valor) + " (" + (d.forma || "") + ")" + (d.asaas ? ", baixado no Asaas" : ""), pagamento_desfeito: "Pagamento da parcela " + (d.parcela || "") + " desfeito", parcelas_criadas: (d.quantidade || "") + " parcela(s) criadas para controle", assinatura_presencial: "Assinatura presencial registrada (" + (d.papeis || []).map(function (p) { return PAPEL[p]; }).join(", ") + ") por " + (d.por || "") };
+    comunicado_aberto: "Responsável abriu: " + (d.titulo || ""), rescisao_criada: "Termo de rescisão gerado (saldo R$ " + brl(d.saldo) + ")", rescisao_aplicada: "Rescisão aplicada: contrato encerrado, parcelas futuras canceladas" + (d.saldo > 0 ? ", saldo de R$ " + brl(d.saldo) + " lançado" : d.saldo < 0 ? ", restituição de R$ " + brl(-d.saldo) + " lançada em despesas" : ""), asaas_cancelado: (d.quantidade || 0) + " cobrança(s) removida(s) do Asaas", declaracao_emitida: "Declaração emitida: " + (d.titulo || ""), pagamento_registrado: "Pagamento da parcela " + (d.parcela || "") + " registrado: R$ " + brl(d.valor) + " (" + (d.forma || "") + ")" + (d.asaas ? ", baixado no Asaas" : ""), pagamento_desfeito: "Pagamento da parcela " + (d.parcela || "") + " desfeito", parcelas_criadas: (d.quantidade || "") + " parcela(s) criadas para controle", assinatura_presencial: "Assinatura presencial registrada (" + (d.papeis || []).map(function (p) { return PAPEL[p]; }).join(", ") + ") por " + (d.por || "") };
   return m[e.tipo] || e.tipo;
 }
 
@@ -563,12 +583,15 @@ q("#modal-box").addEventListener("click", async function (e) {
       else if (!confirm("Voltar para rascunho? As assinaturas já feitas neste contrato serão apagadas e o link deixará de funcionar.")) return;
       await api("voltar_rascunho", { id: id }); await recarregar(); return abrirDetalhe(id);
     }
-    if (a == "cancelar") { if (!confirm("Cancelar este contrato? O link de assinatura deixa de funcionar e a vaga é liberada.")) return; var r3 = await sb.from("contratos").update({ status: "cancelado" }).eq("id", id); if (r3.error) throw r3.error; await recarregar(); return abrirDetalhe(id); }
+    if (a == "cancelar") { if (!confirm(c.status == "assinado" ? "Cancelar o contrato sem termo de rescisão? Use esta opção só para corrigir um registro. Para o cancelamento pedido pelo responsável, use \"Termo de rescisão\"." : "Cancelar este contrato? O link de assinatura deixa de funcionar e a vaga é liberada.")) return; var r3 = await sb.from("contratos").update({ status: "cancelado" }).eq("id", id); if (r3.error) throw r3.error; await recarregar(); return abrirDetalhe(id); }
     if (a == "excluir") { if (!confirm("Excluir este rascunho?")) return; var r4 = await sb.from("contratos").delete().eq("id", id); if (r4.error) throw r4.error; fecharModal(); if (EDIT && EDIT.id == id) EDIT = null; return recarregar(); }
     if (a == "asaas") { b.disabled = true; var r5 = await api("asaas_gerar", { id: id }); toast(r5.quantidade + " cobrança(s) criada(s) no Asaas."); await recarregar(); return abrirDetalhe(id); }
     if (a == "sync") { b.disabled = true; await api("asaas_sync", { id: id }); await recarregar(); toast("Pagamentos atualizados."); return abrirDetalhe(id); }
     if (a == "manual") return gerarParcelasManual(id);
     if (a == "aditivo") return formAditivo(id);
+    if (a == "rescisao") return formRescisao(id);
+    if (a == "declaracao") return formDeclaracao(id);
+    if (a == "asaas-canc") { b.disabled = true; var rc = await api("asaas_cancelar", { contrato_id: id }, "docs"); await recarregar(); abrirDetalhe(id); return toast(rc.removidas + " cobrança(s) removida(s) do Asaas." + (rc.falhas.length ? " Não foi possível remover: parcela(s) " + rc.falhas.join(", ") + "." : "")); }
     if (a == "notificar") return formNotificacao(id);
   } catch (er) { b.disabled = false; erro(er); }
 });
@@ -711,7 +734,7 @@ q("#pg-sync").onclick = async function () { try { this.disabled = true; var r = 
 
 // ===================== relatório financeiro =====================
 function renderFinanceiro() {
-  renderCaixa();
+  renderCaixa(); renderLucro();
   var hoje = hojeISO(), m = mensal(), ps = parcAtivas(), tot = { prev: 0, rec: 0, aberto: 0, atraso: 0 };
   var ant = ps.filter(function (p) { return p.vencimento < "2027-01-01"; });
   if (ant.length) { var pd = ant.filter(function (p) { return p.status == "pendente"; });
@@ -1067,6 +1090,7 @@ async function carregarConfig() {
     q("#c-asaas-env").value = c.asaas_env; q("#c-asaas-ok").innerHTML = c.asaas_key_ok ? "<span class='ok-txt'>(configurada)</span>" : "<span class='erro-txt'>(não configurada)</span>";
     q("#c-wh-url").textContent = c.webhook_url; q("#c-wh-token").textContent = c.asaas_webhook_token || "(salve as configurações para gerar)";
     q("#c-smtp-user").value = c.smtp_user; q("#c-smtp-ok").innerHTML = c.smtp_pass_ok ? "<span class='ok-txt'>(configurada)</span>" : "<span class='erro-txt'>(não configurada)</span>";
+    q("#c-d-irmao").value = CFGP.desc_irmao || "10"; q("#c-d-ind").value = CFGP.desc_indicacao || "5"; q("#c-inat").value = CFGP.inatividade_min || "30";
     q("#c-otp").value = c.otp_minutos || "60"; q("#c-link").value = c.link_dias || "30";
     q("#c-smtp-nome").value = c.smtp_nome; q("#c-app-url").value = c.app_url || location.origin; q("#c-ct-nome").value = c.contratada_nome; q("#c-ct-cpf").value = c.contratada_cpf;
     var m = await sb.from("modelos").select("versao,created_at").order("created_at", { ascending: false }).limit(1);
@@ -1078,6 +1102,8 @@ q("#c-salvar").onclick = async function () {
   try {
     await api("cfg_set", { asaas_env: q("#c-asaas-env").value, asaas_key: q("#c-asaas-key").value, smtp_user: q("#c-smtp-user").value, smtp_pass: q("#c-smtp-pass").value.replace(/\s+/g, ""),
       smtp_nome: q("#c-smtp-nome").value, app_url: q("#c-app-url").value.replace(/\/$/, ""), contratada_nome: q("#c-ct-nome").value, contratada_cpf: q("#c-ct-cpf").value, otp_minutos: q("#c-otp").value, link_dias: q("#c-link").value });
+    var pr = await sb.from("config_publica").upsert([{ chave: "desc_irmao", valor: String(CC.num(q("#c-d-irmao").value) || 0) }, { chave: "desc_indicacao", valor: String(CC.num(q("#c-d-ind").value) || 0) }, { chave: "inatividade_min", valor: q("#c-inat").value }]); if (pr.error) throw pr.error;
+    CFGP.desc_irmao = String(CC.num(q("#c-d-irmao").value) || 0); CFGP.desc_indicacao = String(CC.num(q("#c-d-ind").value) || 0); CFGP.inatividade_min = q("#c-inat").value; armarInatividade();
     q("#c-asaas-key").value = ""; q("#c-smtp-pass").value = ""; await carregarConfig(); window.APP_URL = CFG.app_url || location.origin; toast("Configurações salvas.");
   } catch (e) { erro(e); }
 };
@@ -1164,5 +1190,3 @@ q("#c-modelo-rest").onclick = async function () {
 };
 
 ligarEmergencia(f);
-novoContrato();
-iniciar();
