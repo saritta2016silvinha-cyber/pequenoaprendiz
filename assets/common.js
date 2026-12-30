@@ -3,10 +3,10 @@ window.SB_URL = "https://rafkfanpbulddcbfqqpj.supabase.co";
 window.SB_KEY = "sb_publishable_thPcNnkJko-3TbeGuyhYuQ_deV5Al5e";
 window.sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
 
-async function api(acao, body) {
+async function api(acao, body, fn) {
   var token = SB_KEY;
   if (window.sb) { var s = await sb.auth.getSession(); if (s.data && s.data.session) token = s.data.session.access_token; }
-  var r = await fetch(SB_URL + "/functions/v1/api", {
+  var r = await fetch(SB_URL + "/functions/v1/" + (fn || "api"), {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: SB_KEY, Authorization: "Bearer " + token },
     body: JSON.stringify(Object.assign({ acao: acao }, body || {}))

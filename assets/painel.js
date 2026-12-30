@@ -231,7 +231,8 @@ function renderPainel() {
     var ps = parcAtivas(), mes = hoje.slice(0, 7);
     var recMes = soma(ps.filter(function (p) { return p.status == "pago" && String(p.pago_em || "").slice(0, 7) == mes; }));
     var atr = ps.filter(function (p) { return p.status == "pendente" && p.vencimento < hoje; });
-    h += kpi("din", "R$ " + brl(recMes), "recebido neste mês", "ok", "R$ " + brl(soma(ps.filter(function (p) { return p.status == "pago"; }))) + " no total");
+    var pagos = DB.parcelas.filter(function (p) { return p.status == "pago"; }), recHoje = soma(pagos.filter(function (p) { return String(p.pago_em || "") == hoje; }));
+    h += kpi("din", "R$ " + brl(soma(pagos)), "em caixa (total recebido)", "ok", "R$ " + brl(recHoje) + " hoje · R$ " + brl(recMes) + " neste mês");
     h += kpi("alerta", "R$ " + brl(soma(atr)), atr.length + " parcela(s) em atraso", atr.length ? "alerta" : "");
   }
   q("#kpis").innerHTML = h;
@@ -459,6 +460,7 @@ async function abrirDetalhe(id) {
   if (c.status == "assinado") A.push("<button class='b5 sm' data-a='copia-wa'>Enviar cópia pelo WhatsApp</button>", "<button class='b3 sm' data-a='copia-email'>Enviar cópia por e-mail</button>");
   var p1 = ps[0];
   if (!adit && pode("financeiro") && p1 && p1.status != "pago" && p1.link_pagamento && c.status != "cancelado") A.push("<button class='b2 sm' data-a='p1-wa'>Enviar link da 1ª parcela</button>");
+  if (!adit && pode("financeiro") && (c.status == "assinado" || c.status == "enviado") && (!p1 || p1.status != "pago")) A.push("<button class='b2 sm' data-a='p1-pago'>Registrar pagamento da 1ª parcela</button>");
   if (!adit) A.push("<button class='b3 sm' data-a='word'>Word</button>");
   A.push(c.status == "rascunho" ? "<button class='b3 sm' data-a='pdf'>PDF</button>" : "<button class='b3 sm' data-a='pdfass'>PDF " + (c.status == "assinado" ? "assinado" : "com assinaturas até agora") + "</button>");
   if (!adit && c.status == "assinado" && c.forma == "parc") A.push("<button class='b1 sm' data-a='aditivo'>Termo aditivo (troca de pacote)</button>");
@@ -510,7 +512,7 @@ function rotuloEvento(e) {
     preenchido_pelo_cliente: "Preenchido pelo responsável no link de matrícula", criado_da_prematricula: "Criado a partir da pré-matrícula", aditivo_criado: "Termo aditivo criado (" + (d.para || "") + ")",
     aditivo_aplicado: "Termo aditivo aplicado: " + (d.pacote || "") + " (" + (d.parcelas || 0) + " parcela(s) recalculada(s))", notificacao_criada: "Notificação de débito gerada (R$ " + brl(d.total) + ")",
     comunicado_enviado: (d.tipo == "notificacao" ? "Notificação" : "Relatório de frequência") + " enviado(a) por " + (d.canal == "email" ? "e-mail" : "WhatsApp"),
-    comunicado_aberto: "Responsável abriu: " + (d.titulo || ""), assinatura_presencial: "Assinatura presencial registrada (" + (d.papeis || []).map(function (p) { return PAPEL[p]; }).join(", ") + ") por " + (d.por || "") };
+    comunicado_aberto: "Responsável abriu: " + (d.titulo || ""), pagamento_registrado: "Pagamento da parcela " + (d.parcela || "") + " registrado: R$ " + brl(d.valor) + " (" + (d.forma || "") + ")" + (d.asaas ? ", baixado no Asaas" : ""), pagamento_desfeito: "Pagamento da parcela " + (d.parcela || "") + " desfeito", parcelas_criadas: (d.quantidade || "") + " parcela(s) criadas para controle", assinatura_presencial: "Assinatura presencial registrada (" + (d.papeis || []).map(function (p) { return PAPEL[p]; }).join(", ") + ") por " + (d.por || "") };
   return m[e.tipo] || e.tipo;
 }
 
@@ -518,7 +520,7 @@ q("#modal-box").addEventListener("click", async function (e) {
   var b = e.target.closest("button"); if (!b) return; var id = q("#modal-box").dataset.id, c = contrato(id);
   try {
     if (b.dataset.pago) return marcarPago(b.dataset.pago);
-    if (b.dataset.despagar) { var r = await sb.from("parcelas").update({ status: "pendente", pago_em: null, forma_pgto: null }).eq("id", b.dataset.despagar); if (r.error) throw r.error; await recarregar(); return abrirDetalhe(id); }
+    if (b.dataset.despagar) { if (!confirm("Desfazer este pagamento? A parcela volta a ficar pendente" + (CFG.asaas_key_ok ? " (também no Asaas, se foi baixa manual)" : "") + ".")) return; await api("parcela_desfazer", { id: b.dataset.despagar }, "caixa"); await recarregar(); return abrirDetalhe(id); }
     if (b.dataset.comWa) return enviarComunicado(b.dataset.comWa, "whatsapp", c);
     if (b.dataset.comMail) return enviarComunicado(b.dataset.comMail, "email", c);
     var a = b.dataset.a; if (!a || !c) return;
@@ -540,6 +542,7 @@ q("#modal-box").addEventListener("click", async function (e) {
       return wa(d.c1_tel, t2);
     }
     if (a == "copia-email") { b.disabled = true; var r6 = await api("enviar_copia", { id: id }); b.disabled = false; return toast("Cópia enviada para " + r6.enviados + " e-mail(s)."); }
+    if (a == "p1-pago") return pagarPrimeira(id);
     if (a == "p1-wa") {
       var p = parcDe(id)[0];
       return wa(d.c1_tel, "Olá, " + primeiroNome(d.c1_nome) + "! Segue o link para pagamento da 1ª parcela do pacote do(a) " + (c.aluno || "") + " (R$ " + brl(p.valor) + ", vencimento " + dmy(p.vencimento) + "): " + p.link_pagamento + " . Lembrando que o contrato passa a valer com a confirmação deste pagamento (Cláusula Segunda). Espaço Pequeno Aprendiz");
@@ -575,13 +578,30 @@ async function gerarParcelasManual(id) {
   var r = await sb.from("parcelas").insert(rows); if (r.error) return erro(r.error);
   await recarregar(); abrirDetalhe(id); toast(rows.length + " parcela(s) criada(s) para controle manual.");
 }
-async function marcarPago(pid) {
-  var p = DB.parcelas.filter(function (x) { return x.id == pid; })[0];
-  var dt = prompt("Data do pagamento da parcela " + p.numero + " (dd/mm/aaaa):", dmy(hojeISO())); if (!dt) return;
-  var m = dt.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); if (!m) return toast("Use o formato dd/mm/aaaa.");
-  var forma = prompt("Forma de pagamento (PIX, dinheiro, cartão, boleto):", "PIX") || "";
-  var r = await sb.from("parcelas").update({ status: "pago", pago_em: m[3] + "-" + m[2] + "-" + m[1], forma_pgto: forma }).eq("id", pid); if (r.error) return erro(r.error);
-  await recarregar(); if (q("#modal").classList.contains("on") && q("#modal-box").dataset.id) abrirDetalhe(p.contrato_id); toast("Parcela marcada como paga.");
+var FORMAS_PG = ["PIX", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Boleto", "Transferência"];
+function formPagamento(o) {
+  var volta = q("#modal").classList.contains("on") ? q("#modal-box").dataset.id : "";
+  abrirModal("<h3>" + esc(o.titulo) + "</h3><p class='sub'>" + esc(o.sub || "") + "</p><div class='resumo'>Valor: <b>R$ " + brl(o.valor) + "</b></div>" +
+    "<div class='g' style='margin-top:12px'><div><label>Data do pagamento</label><input type='date' id='fp-data' value='" + hojeISO() + "' max='" + hojeISO() + "'></div>" +
+    "<div><label>Forma de pagamento</label><select id='fp-forma'>" + FORMAS_PG.map(function (x) { return "<option>" + x + "</option>"; }).join("") + "</select></div></div>" +
+    (o.asaas ? "<p class='sub' style='margin-top:10px'>A cobrança também será baixada no Asaas como recebida em dinheiro, para o cliente não ser cobrado de novo.</p>" : "") +
+    "<div class='acoes'><button class='b3' id='fp-x'>Cancelar</button><button class='b2' id='fp-ok'>Confirmar recebimento</button></div>", true);
+  q("#fp-x").onclick = function () { if (volta) abrirDetalhe(volta); else fecharModal(); };
+  q("#fp-ok").onclick = async function () {
+    var b = this; b.disabled = true;
+    try { await o.ok(q("#fp-data").value, q("#fp-forma").value); await recarregar(); if (volta || o.contrato) abrirDetalhe(volta || o.contrato); else fecharModal(); toast("Recebimento de R$ " + brl(o.valor) + " registrado no caixa."); }
+    catch (e) { b.disabled = false; erro(e); }
+  };
+}
+function marcarPago(pid) {
+  var p = DB.parcelas.filter(function (x) { return x.id == pid; })[0], c = contrato(p.contrato_id) || {};
+  formPagamento({ titulo: "Registrar pagamento · parcela " + p.numero, sub: (c.aluno || "") + " · vencimento " + dmy(p.vencimento), valor: p.valor, asaas: !!p.asaas_payment_id,
+    ok: function (data, forma) { return api("parcela_pagar", { id: pid, data: data, forma: forma }, "caixa"); } });
+}
+function pagarPrimeira(id) {
+  var c = contrato(id), p1 = parcDe(id)[0], valor = p1 ? p1.valor : (c.forma == "vista" ? c.valor_total : c.valor_parcela);
+  formPagamento({ titulo: "Pagamento da 1ª parcela", sub: (c.aluno || "") + (p1 ? "" : " · as parcelas do contrato serão criadas para controle"), valor: valor, asaas: !!(p1 && p1.asaas_payment_id), contrato: id,
+    ok: function (data, forma) { return api("primeira_paga", { contrato_id: id, data: data, forma: forma }, "caixa"); } });
 }
 function lembrete(pid) {
   var p = DB.parcelas.filter(function (x) { return x.id == pid; })[0], c = contrato(p.contrato_id) || {}, d = c.dados || {};
@@ -689,15 +709,19 @@ q("#pg-sync").onclick = async function () { try { this.disabled = true; var r = 
 
 // ===================== relatório financeiro =====================
 function renderFinanceiro() {
+  renderCaixa();
   var hoje = hojeISO(), m = mensal(), ps = parcAtivas(), tot = { prev: 0, rec: 0, aberto: 0, atraso: 0 };
+  var ant = ps.filter(function (p) { return p.vencimento < "2027-01-01"; });
+  if (ant.length) { var pd = ant.filter(function (p) { return p.status == "pendente"; });
+    m.unshift({ k: "ant", nome: "Antes de 2027", prev: soma(ant), rec: soma(ant.filter(function (p) { return p.status == "pago"; })), aberto: soma(pd.filter(function (p) { return p.vencimento >= hoje; })), atraso: soma(pd.filter(function (p) { return p.vencimento < hoje; })) }); }
   m.forEach(function (x) { tot.prev += x.prev; tot.rec += x.rec; tot.aberto += x.aberto; tot.atraso += x.atraso; });
   var vencido = soma(ps.filter(function (p) { return p.vencimento < hoje; })), inad = vencido ? tot.atraso / vencido * 100 : 0;
   var ass = Cs().filter(function (c) { return c.status == "assinado"; }), semCob = ass.filter(function (c) { return !parcDe(c.id).length; });
   var env = Cs().filter(function (c) { return c.status == "enviado"; });
-  q("#fin-kpis").innerHTML = kpi("fin", "R$ " + brl(tot.prev), "previsto em 2027 (cobranças geradas)") + kpi("din", "R$ " + brl(tot.rec), "recebido", "ok", tot.prev ? Math.round(tot.rec / tot.prev * 100) + "% do previsto" : "") +
+  q("#fin-kpis").innerHTML = kpi("fin", "R$ " + brl(tot.prev), "previsto (cobranças geradas)") + kpi("din", "R$ " + brl(tot.rec), "recebido", "ok", tot.prev ? Math.round(tot.rec / tot.prev * 100) + "% do previsto" : "") +
     kpi("alerta", brl(inad).replace(",00", "") + "%", "inadimplência (atraso / vencido)", inad > 5 ? "alerta" : "", "R$ " + brl(tot.atraso) + " em atraso") +
     kpi("pen", "R$ " + brl(soma(semCob.map(function (c) { return { valor: c.valor_total }; })) + soma(env.map(function (c) { return { valor: c.valor_total }; }))), "ainda sem cobrança", "am", semCob.length + " assinado(s) sem parcelas · " + env.length + " aguardando assinatura");
-  q("#fin-tab").innerHTML = "<thead><tr><th>Mês</th><th class='r'>Previsto</th><th class='r'>Recebido</th><th class='r'>A vencer</th><th class='r'>Em atraso</th><th class='r'>% recebido</th></tr></thead><tbody>" +
+  q("#fin-tab").innerHTML = "<thead><tr><th>Vencimento</th><th class='r'>Previsto</th><th class='r'>Recebido</th><th class='r'>A vencer</th><th class='r'>Em atraso</th><th class='r'>% recebido</th></tr></thead><tbody>" +
     m.map(function (x) { return "<tr><td style='text-transform:capitalize'>" + x.nome + "</td><td class='r'>" + brl(x.prev) + "</td><td class='r ok-txt'>" + brl(x.rec) + "</td><td class='r'>" + brl(x.aberto) + "</td><td class='r " + (x.atraso ? "erro-txt" : "") + "'>" + brl(x.atraso) + "</td><td class='r'>" + (x.prev ? Math.round(x.rec / x.prev * 100) + "%" : "") + "</td></tr>"; }).join("") +
     "</tbody><tfoot><tr><td>Total</td><td class='r'>" + brl(tot.prev) + "</td><td class='r'>" + brl(tot.rec) + "</td><td class='r'>" + brl(tot.aberto) + "</td><td class='r'>" + brl(tot.atraso) + "</td><td class='r'>" + (tot.prev ? Math.round(tot.rec / tot.prev * 100) + "%" : "") + "</td></tr></tfoot>";
   // previsão: próximos 30/60/90 dias
@@ -711,6 +735,28 @@ function renderFinanceiro() {
   var dev = {}; ps.filter(function (p) { return p.status == "pendente" && p.vencimento < hoje; }).forEach(function (p) { var d = dev[p.contrato_id] = dev[p.contrato_id] || { n: 0, v: 0, ant: p.vencimento }; d.n++; d.v += Number(p.valor); if (p.vencimento < d.ant) d.ant = p.vencimento; });
   q("#fin-dev").innerHTML = Object.keys(dev).sort(function (a, b) { return dev[b].v - dev[a].v; }).slice(0, 15).map(function (id) { var c = contrato(id) || {}, d = dev[id]; return "<tr><td><b>" + esc(c.aluno || "") + "</b><span class='mini'>" + esc(c.responsavel || "") + "</span></td><td class='c'>" + d.n + "</td><td class='r'>R$ " + brl(d.v) + "</td><td>" + dmy(d.ant) + "</td><td>" + (pode("contratos") ? "<button class='b3 sm' data-det='" + id + "'>Abrir</button>" : "") + "</td></tr>"; }).join("") || "<tr><td colspan='5' class='vazio'>Nenhum débito em atraso.</td></tr>";
 }
+(function () { var s = q("#cx-mes"), h = hojeISO(), ops = [["", "Todo o período"]];
+  ["2026-12"].concat(MESES.map(function (m, i) { return "2027-" + pad2(i + 1); })).forEach(function (k) { ops.push([k, MESES[+k.slice(5) - 1] + "/" + k.slice(0, 4)]); });
+  s.innerHTML = ops.map(function (o) { return "<option value='" + o[0] + "'>" + o[1] + "</option>"; }).join(""); })();
+function movimentosCaixa() {
+  var mes = q("#cx-mes").value, acum = 0;
+  var l = DB.parcelas.filter(function (p) { return p.status == "pago" && p.pago_em; }).sort(function (a, b) { return String(a.pago_em).localeCompare(String(b.pago_em)) || a.numero - b.numero; });
+  return l.map(function (p) { acum += Number(p.valor); return { p: p, saldo: acum }; }).filter(function (x) { return !mes || String(x.p.pago_em).slice(0, 7) == mes; });
+}
+function renderCaixa() {
+  var mv = movimentosCaixa(), por = {}, tot = 0;
+  mv.forEach(function (x) { var k = x.p.forma_pgto || "Não informado"; if (/^(BOLETO|PIX|CREDIT_CARD|UNDEFINED)$/.test(k)) k = { BOLETO: "Boleto (Asaas)", PIX: "PIX (Asaas)", CREDIT_CARD: "Cartão (Asaas)", UNDEFINED: "Asaas" }[k]; por[k] = (por[k] || 0) + Number(x.p.valor); tot += Number(x.p.valor); });
+  q("#cx-formas").innerHTML = kpi("din", "R$ " + brl(tot), q("#cx-mes").value ? "recebido no período" : "saldo total em caixa", "ok", mv.length + " recebimento(s)") +
+    Object.keys(por).sort(function (a, b) { return por[b] - por[a]; }).map(function (k) { return kpi("pag", "R$ " + brl(por[k]), k, "az"); }).join("");
+  q("#cx-tab").innerHTML = mv.length ? mv.slice().reverse().map(function (x) { var p = x.p, c = contrato(p.contrato_id) || {};
+    return "<tr><td>" + dmy(p.pago_em) + "</td><td><b>" + esc(c.aluno || "") + "</b><span class='mini'>" + esc(c.responsavel || "") + "</span></td><td>" + p.numero + "/" + (c.n_parcelas || 1) + "</td><td>" + esc(p.forma_pgto || "") + "</td><td class='r ok-txt'>R$ " + brl(p.valor) + "</td><td class='r'><b>R$ " + brl(x.saldo) + "</b></td></tr>"; }).join("")
+    : "<tr><td colspan='6' class='vazio'>Nenhum recebimento no período.</td></tr>";
+}
+q("#cx-mes").onchange = renderCaixa;
+q("#cx-csv").onclick = function () {
+  var lin = [["Data", "Aluno", "Responsável", "Parcela", "Forma", "Valor", "Saldo acumulado"]].concat(movimentosCaixa().map(function (x) { var c = contrato(x.p.contrato_id) || {}; return [dmy(x.p.pago_em), c.aluno || "", c.responsavel || "", x.p.numero, x.p.forma_pgto || "", brl(x.p.valor), brl(x.saldo)]; }));
+  baixar("Caixa_" + (q("#cx-mes").value || "geral") + ".csv", "\ufeff" + lin.map(function (l) { return l.map(function (v) { v = String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(";"); }).join("\r\n"), "text/csv;charset=utf-8");
+};
 q("#fin-csv").onclick = function () {
   var m = mensal(), lin = [["Mês", "Previsto", "Recebido", "A vencer", "Em atraso"]].concat(m.map(function (x) { return [x.nome + "/2027", brl(x.prev), brl(x.rec), brl(x.aberto), brl(x.atraso)]; }));
   baixar("Financeiro_2027_" + hojeISO() + ".csv", "\ufeff" + lin.map(function (l) { return l.join(";"); }).join("\r\n"), "text/csv;charset=utf-8");
@@ -1043,9 +1089,12 @@ function formPresencial(id) {
     "<div class='g'><div><label>Data em que a via foi assinada</label><input type='date' id='pr-data' value='" + hojeISO() + "'></div>" +
     "<div><label>Foto ou digitalização da página de assinaturas (opcional)</label><input type='file' id='pr-img' accept='image/*' capture='environment'></div></div>" +
     "<div class='chk' style='margin-top:12px;flex-direction:column;align-items:flex-start'>" + falt.map(function (p) { return "<label><input type='checkbox' class='pr-p' checked disabled>" + PAPEL[p] + ": " + esc(nomeP(p) || "") + "</label>"; }).join("") +
-    "<label style='margin-top:6px'><input type='checkbox' id='pr-ok'>Confirmo que as pessoas acima assinaram a via em papel deste contrato e que ela está arquivada na escola.</label></div>" +
+    "</div><div class='resumo' style='margin-top:12px'><div class='chk' style='padding:0'><label><input type='checkbox' id='pr-pg'>O contratante pagou a " + (c.forma == "vista" ? "matrícula (valor à vista)" : "1ª parcela") + " no ato da assinatura: <b>R$ " + brl(c.forma == "vista" ? c.valor_total : c.valor_parcela) + "</b></label></div>" +
+    "<div id='pr-pg-box' hidden style='margin-top:8px;max-width:300px'><label>Forma de pagamento</label><select id='pr-forma'>" + FORMAS_PG.map(function (x) { return "<option>" + x + "</option>"; }).join("") + "</select></div></div>" +
+    "<div class='chk' style='margin-top:12px'><label><input type='checkbox' id='pr-ok'>Confirmo que as pessoas acima assinaram a via em papel deste contrato e que ela está arquivada na escola.</label></div>" +
     "<div class='aviso'>Imprima o contrato pelo botão PDF antes, colha as assinaturas (e das testemunhas, se houver) e guarde a via original. Depois de registrado, o texto não pode mais ser alterado.</div>" +
     "<div class='acoes'><button class='b3' data-fechar>Cancelar</button><button class='b3' id='pr-pdf'>Imprimir a via para assinar</button><button class='b1' id='pr-go'>Registrar assinatura presencial</button></div>", true);
+  q("#pr-pg").onchange = function () { q("#pr-pg-box").hidden = !this.checked; };
   q("#pr-pdf").onclick = function () { imprimir(documentoHTML(c.documento || CC.renderizar(BODY, d), { titulo: tituloArq(c.aluno) }), tituloArq(c.aluno)); };
   q("#pr-go").onclick = async function () {
     if (!q("#pr-ok").checked) return toast("Marque a confirmação para continuar.");
@@ -1053,8 +1102,10 @@ function formPresencial(id) {
     try {
       var img = await imagemReduzida(q("#pr-img").files[0]);
       var r = await api("assinar_presencial", { id: id, data: q("#pr-data").value, imagem: img });
+      if (q("#pr-pg").checked) { try { await api("primeira_paga", { contrato_id: id, data: q("#pr-data").value, forma: q("#pr-forma").value }, "caixa"); r.pago = true; } catch (e2) { toast("Assinatura registrada, mas o pagamento não: " + e2.message, 8000); } }
       await recarregar(); EDIT = null; abrirDetalhe(id);
-      toast(r.status == "assinado" ? "Contrato registrado como assinado presencialmente." + (CFG.asaas_key_ok ? " As cobranças foram geradas no Asaas." : "") : "Assinatura registrada.");
+      if (!r.pago || r.status != "assinado") toast(r.status == "assinado" ? "Contrato registrado como assinado presencialmente." + (CFG.asaas_key_ok ? " As cobranças foram geradas no Asaas." : "") : "Assinatura registrada.");
+      else toast("Contrato assinado e 1ª parcela registrada no caixa. O contrato já está válido.");
     } catch (e) { b.disabled = false; erro(e); }
   };
 }
