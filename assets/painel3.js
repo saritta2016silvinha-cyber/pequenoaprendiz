@@ -151,7 +151,7 @@ async function carregarSaude(testarEmail) {
   var A = r.asaas || {}, E = r.email;
   q("#sd-integ").innerHTML =
     integ("ok", "Supabase (banco, login e servidor)", "Funcionando. " + (I.contratos || 0) + " contrato(s) e " + (I.parcelas || 0) + " parcela(s) cadastrados.") +
-    integ(A.ok ? "ok" : "er", "Asaas (cobranças)", A.ok ? "Conectado no ambiente " + esc(A.ambiente) + (A.saldo != null ? ". Saldo na conta: " + brl(A.saldo) : "") + (A.ms ? " · " + A.ms + " ms" : "") : esc(A.msg || "Falha na conexão"), "<button class='b3 sm' data-sd='asaas'>Testar</button>") +
+    integ(A.ok ? "ok" : "er", "Asaas (cobranças)", A.ok ? "Conectado no ambiente " + esc(A.ambiente) + (A.saldo != null ? ". Saldo na conta: " + "R$ " + brl(A.saldo) : "") + (A.ms ? " · " + A.ms + " ms" : "") : esc(A.msg || "Falha na conexão"), "<button class='b3 sm' data-sd='asaas'>Testar</button>") +
     integ(E ? (E.ok ? "ok" : "er") : "", "Gmail (envio de e-mails)", E ? (E.ok ? "Login no Gmail funcionando (" + esc(E.conta) + ")" : esc(E.msg)) : "Clique em Testar para verificar o login no Gmail.", "<span style='display:flex;gap:6px'><button class='b3 sm' data-sd='email'>Testar</button><button class='b3 sm' data-sd='email-env'>Enviar teste</button></span>");
   q("#sd-bkp").innerHTML = "<p class='sub'>O arquivo traz contratos, assinaturas, parcelas, pagamentos, despesas, frequência, horários, pré-matrículas, cargos e o modelo do contrato. As senhas e chaves das integrações não vão no backup.</p>" +
     "<ul class='lista'><li><span class='mini' style='display:inline'>Último backup</span><b>" + (I.ultimo_backup ? dh(I.ultimo_backup) + " (" + haQuanto(I.ultimo_backup) + ")" : "Nenhum ainda") + "</b></li></ul>";
@@ -385,7 +385,7 @@ function relatorioHTML(R) {
   var h = function (t) { return "<p class='keep' style='font-weight:bold;font-size:11pt;margin:10pt 0 2pt;color:#4a2f8a'>" + t + "</p>"; };
   var OP = { insert: "Criou", update: "Alterou", delete: "Excluiu" };
   return "<p style='text-align:center;font-weight:bold;font-size:13pt;margin:0'>RELATÓRIO DE GOVERNANÇA</p><p style='text-align:center;margin:2pt 0 10pt'>Período de " + dmy(R.ini) + " a " + dmy(R.fim) + " · gerado em " + dh(R.gerado_em) + " por " + esc(ME.nome || ME.email) + "</p>" +
-    h("1. Situação financeira") + tab(["Previsto no período", "Recebido", "Em atraso (acumulado)", "Despesas", "Resultado (recebido menos despesas)"], [[brl(F.previsto), brl(F.recebido), brl(F.em_atraso), brl(F.despesas), brl((F.recebido || 0) - (F.despesas || 0))]]) +
+    h("1. Situação financeira") + tab(["Previsto no período", "Recebido", "Em atraso (acumulado)", "Despesas", "Resultado (recebido menos despesas)"], [["R$ " + brl(F.previsto), "R$ " + brl(F.recebido), "R$ " + brl(F.em_atraso), "R$ " + brl(F.despesas), "R$ " + brl((F.recebido || 0) - (F.despesas || 0))]]) +
     "<p style='font-size:9pt;margin:0 0 6pt'>Contratos assinados no período: <b>" + (F.contratos_assinados || 0) + "</b> · Rescisões assinadas: <b>" + (F.rescisoes || 0) + "</b></p>" +
     h("2. Acessos por usuário") + tab(["Usuário", "Perfil", "Acessos", "Aparelhos diferentes", "Último acesso"], (R.acessos || []).map(function (x) { return [x.usuario, NOME_PAPEL[x.papel] || x.papel, String(x.total), String(x.aparelhos), dh(x.ultimo)]; })) +
     h("3. Alterações registradas na auditoria") + tab(["Área", "Ação", "Quantidade"], (R.alteracoes || []).map(function (x) { return [AREA[x.tabela] || x.tabela, OP[x.operacao] || x.operacao, String(x.total)]; })) +

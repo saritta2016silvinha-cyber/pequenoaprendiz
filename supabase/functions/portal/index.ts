@@ -130,6 +130,19 @@ const A: Record<string, (b: any, req: Request) => Promise<unknown>> = {
     if (!ok) throw new Err("Aviso não encontrado.", 404);
     return { imagem: v.imagem || "" };
   },
+  async indicacao(b) {
+    const cpf = await sessao(b);
+    const { data: cod, error } = await db.rpc("indicacao_codigo_cpf", { p_cpf: cpf });
+    if (error) return { ok: false };
+    const [{ data: ls }, { data: cf }] = await Promise.all([
+      db.from("indicacoes").select("status,premio,aluno,criado_em").eq("indicador_cpf", cpf).order("criado_em", { ascending: false }),
+      db.from("config_publica").select("chave,valor").in("chave", ["desc_indicacao", "ind_premio_tipo", "ind_premio"]),
+    ]);
+    const c: Record<string, string> = {}; (cf || []).forEach((x: any) => (c[x.chave] = x.valor));
+    const L = ls || [];
+    return { ok: true, codigo: cod, desc: c.desc_indicacao || "0", premio_tipo: c.ind_premio_tipo || "valor", premio: c.ind_premio || "0",
+      total: L.length, convertidas: L.filter((x: any) => x.status === "convertida" || x.status === "recompensada").length, ganhos: L.reduce((s: number, x: any) => s + Number(x.premio || 0), 0) };
+  },
   async aviso_lido(b) {
     const cpf = await sessao(b);
     const { data: v } = await db.from("avisos").select("id").eq("id", b.id).eq("ativo", true).maybeSingle();

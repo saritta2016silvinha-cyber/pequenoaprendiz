@@ -1,6 +1,14 @@
 (function () {
   var CC = window.ContratoCore, q = function (s) { return document.querySelector(s); }, qa = function (s) { return [].slice.call(document.querySelectorAll(s)); };
   var f = q("#f"), T = new URLSearchParams(location.search).get("t") || "", INFO = null;
+  var IND = (new URLSearchParams(location.search).get("ind") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  try { if (IND) localStorage.setItem("pa_ind", IND); else IND = localStorage.getItem("pa_ind") || ""; } catch (e0) { }
+  if (IND && window.sb) sb.rpc("site_publico", { p_ind: IND }).then(function (r) {
+    var d = r.data || {}; if (!d.indicador) { IND = ""; return; }
+    var b = document.createElement("div"); b.className = "aviso"; b.style.cssText = "margin:0 0 12px;background:#efe7fb;border-color:#d7c6f3;color:#3d2575";
+    b.innerHTML = "<b>Você foi indicado(a) por " + esc(d.indicador) + "!</b> " + (Number(d.desc_indicacao) > 0 ? "Ao se matricular, você ganha " + esc(d.desc_indicacao) + "% de desconto no pacote." : "");
+    var alvo = q("#conteudo"); alvo.insertBefore(b, alvo.firstChild);
+  });
   function v(n) { var e = f.elements[n]; return e ? String(e.value || "").trim() : ""; }
   function dados() { var o = {}; [].forEach.call(f.elements, function (e) { if (e.type == "checkbox") { if (e.id) o["#" + e.id] = e.checked; } else if (e.name && e.name != "hp_site") o[e.name] = e.value; }); return o; }
   function falha(t) { q("#carregando").hidden = true; q("#conteudo").hidden = true; q("#falha").hidden = false; q("#falha-txt").textContent = t; }
@@ -77,6 +85,7 @@
     var b = this; b.disabled = true; var txt = b.textContent; b.textContent = "Enviando...";
     try {
       var r = await api("matricula_enviar", { t: T, dados: d, hp: f.elements.hp_site.value });
+      if (IND) { try { await sb.rpc("indicacao_registrar", { p_codigo: IND, p_cpf: d.c1_cpf || "", p_nome: d.c1_nome || "", p_aluno: d.al_nome || "" }); } catch (e2) { } }
       if (r.modo == "assinar") { location.href = "/assinar?t=" + encodeURIComponent(r.token); return; }
       q("#conteudo").hidden = true; q("#ok").hidden = false;
       q("#ok-t").textContent = r.espera ? "Você entrou na lista de espera" : "Pré-matrícula recebida!";

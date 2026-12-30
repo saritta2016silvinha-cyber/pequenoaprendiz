@@ -173,4 +173,4 @@ recarregar = async function () {
   await _recarregar4();
   if (ME && (pode("comunicacao") || pode("contratos"))) { try { var c = await sb.from("portal_solicitacoes").select("id", { count: "exact", head: true }).eq("status", "pendente"); badge("portal", c.count || 0); } catch (e) { } }
 };
-iniciar();
+

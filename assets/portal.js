@@ -72,7 +72,20 @@ function renderInicio(c) {
     "<div><span>Presenças no mês</span><b>" + pres + (fm.length ? " de " + fm.length : "") + "</b></div></div>";
   if (venc.length || prox) h += "<div class='pt-box'><h2>Pagar agora</h2>" + (venc.length ? venc : [prox]).slice(0, 3).map(parcHTML).join("") + "</div>";
   if (novos.length) h += "<div class='pt-box'><h2>Avisos novos</h2>" + novos.slice(0, 3).map(function (a) { return "<div class='pt-doc' data-irav='" + a.id + "' style='cursor:pointer'><div class='ic'>" + svg("M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9") + "</div><div class='tx'><b>" + esc(a.titulo) + "</b><span>" + dmy2(a.criado_em) + "</span></div></div>"; }).join("") + "</div>";
+  h += "<div id='pt-indique'></div>";
   q("#a-inicio").innerHTML = h;
+  cardIndique();
+}
+var IND_INFO = null;
+async function cardIndique() {
+  if (!IND_INFO) { try { IND_INFO = await pcall("indicacao"); } catch (e) { IND_INFO = { ok: false }; } }
+  var I = IND_INFO, el = q("#pt-indique"); if (!el || !I.ok) return;
+  var url = location.origin + "/escola?ind=" + I.codigo, premio = I.premio_tipo == "pct" ? I.premio + "% de uma parcela" : brl2(Number(String(I.premio).replace(",", ".")));
+  var msg = "Conheça o Espaço Pequeno Aprendiz, reforço escolar em Betânia! Matriculando pelo meu link você ganha " + I.desc + "% de desconto: " + url;
+  el.innerHTML = "<div class='pt-box' style='background:linear-gradient(135deg,#fff8e6,#fff);border-color:#f3dc9a'><h2>🎁 Indique e ganhe</h2><p class='sub' style='margin:0 0 10px'>Indique amigos e familiares. Quem se matricular pelo seu link ganha <b>" + esc(I.desc) + "% de desconto</b>, e você ganha <b>" + esc(premio) + "</b> de desconto na sua próxima parcela.</p>" +
+    "<a class='b1' style='display:block;text-align:center' target='_blank' rel='noopener' href='https://wa.me/?text=" + encodeURIComponent(msg) + "'>Compartilhar pelo WhatsApp</a><button class='b3' id='ind-cop' style='width:100%;margin-top:8px'>Copiar meu link</button>" +
+    (I.total ? "<p class='sub' style='margin:10px 0 0;text-align:center'>" + I.total + " indicação(ões) · " + I.convertidas + " matrícula(s) · " + brl2(I.ganhos) + " em descontos</p>" : "") + "</div>";
+  q("#ind-cop").onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { toast("Link copiado."); }, function () { prompt("Copie o link:", url); }); };
 }
 function parcHTML(p) {
   var s = situ(p);

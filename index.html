@@ -351,6 +351,45 @@
   <div id="av-cards"></div>
 </div>
 
+<!-- DIÁRIO DE AULA -->
+<div class="view" id="v-diario">
+  <div class="tools"><input type="date" id="dr-data"><select id="dr-h"></select><span class="esp"></span><button type="button" class="b1" id="dr-salvar">Salvar diário</button></div>
+  <section><h2>Aula da turma</h2>
+    <label>O que foi trabalhado hoje (vale para todos da lista)</label><input id="dr-cont" maxlength="300" placeholder="Ex.: Leitura de texto curto e contas de divisão exata">
+    <label style="margin-top:10px">Habilidades avaliadas hoje</label><div class="dr-habs" id="dr-habs"></div>
+    <p class="sub" style="margin:6px 0 0">Toque nas habilidades trabalhadas. Depois, para cada aluno, marque como foi de 1 (precisa de muita ajuda) a 5 (domina) e a participação na aula.</p></section>
+  <div id="dr-lista"></div>
+</div>
+
+<!-- BANCO DE ATIVIDADES -->
+<div class="view" id="v-ativ">
+  <div class="tools"><select id="at-mat"><option value="">Todas as matérias</option></select><select id="at-hab"><option value="">Todas as habilidades</option></select><input id="at-busca" placeholder="Buscar atividade" style="max-width:220px"><span class="esp"></span><button type="button" class="b3 sm" id="at-aluno">Atividades para um aluno</button><button type="button" class="b1 sm" id="at-nova">+ Nova atividade</button></div>
+  <p class="sub">As atividades com o selo <b>Gera sozinha</b> criam exercícios novos a cada impressão, no nível escolhido. Todas saem com o logotipo do Espaço Pequeno Aprendiz.</p>
+  <div class="at-grade" id="at-cards"></div>
+</div>
+
+<!-- INDICAÇÕES -->
+<div class="view" id="v-ind">
+  <div class="kpis" id="in-kpis"></div>
+  <div class="g2s">
+    <section><h2>Regras do programa</h2>
+      <div class="g"><div><label>Desconto para quem chega (%)</label><input id="in-desc" inputmode="decimal"></div>
+      <div><label>Prêmio para quem indica</label><div style="display:flex;gap:6px"><select id="in-tipo" style="max-width:150px"><option value="valor">Valor (R$)</option><option value="pct">% da parcela</option></select><input id="in-premio" inputmode="decimal"></div></div></div>
+      <p class="sub">Quando o contrato da família indicada é assinado, o prêmio é descontado sozinho na próxima parcela em aberto de quem indicou.</p>
+      <div class="acoes" style="justify-content:flex-start"><button type="button" class="b1 sm" id="in-salvar">Salvar regras</button><button type="button" class="b3 sm" id="in-link">Gerar link de indicação</button></div></section>
+    <section><h2>Ranking de quem mais indicou</h2><div class="tw"><table class="ctl"><thead><tr><th>#</th><th>Família</th><th>Indicações</th><th>Convertidas</th><th>Prêmios</th></tr></thead><tbody id="t-rank"></tbody></table></div></section>
+  </div>
+  <section><h2>Indicações</h2><div class="tw"><table class="ctl"><thead><tr><th>Data</th><th>Quem indicou</th><th>Indicado</th><th>Origem</th><th>Situação</th><th>Prêmio</th></tr></thead><tbody id="t-ind"></tbody></table></div></section>
+</div>
+
+<!-- SITE DA ESCOLA -->
+<div class="view" id="v-site">
+  <div class="tools"><span class="sub">O site mostra as turmas e as vagas em tempo real, com o botão de pré-matrícula.</span><span class="esp"></span><button type="button" class="b3 sm" id="st-copiar">Copiar link do site</button><a class="b3 sm" href="/escola" target="_blank" rel="noopener">Abrir site</a><button type="button" class="b1 sm" id="st-salvar">Salvar textos</button></div>
+  <section><h2>Textos do site</h2><div class="g" id="st-campos"></div></section>
+  <section><h2>Fotos<span class="dir"><label class="b3 sm" style="cursor:pointer;margin:0">Adicionar fotos<input type="file" id="st-foto" accept="image/*" multiple hidden></label></span></h2><p class="sub">Use fotos do espaço e das atividades. Para fotos com crianças, publique só com a autorização de imagem dos responsáveis.</p><div class="st-fotos" id="st-fotos"></div></section>
+  <section><h2>Depoimentos<span class="dir"><button type="button" class="b3 sm" id="st-dep-novo">+ Depoimento</button></span></h2><p class="sub">Publique só depoimentos reais, com a autorização de quem escreveu. Sem depoimentos, a seção não aparece no site.</p><div id="st-deps"></div></section>
+</div>
+
 <!-- SAÚDE DO SISTEMA -->
 <div class="view" id="v-saude">
   <div class="tools"><span class="sub" id="sd-hora"></span><span class="esp"></span><button type="button" class="b3 sm" id="sd-atual">Atualizar</button></div>
@@ -503,6 +542,8 @@
 <script src="/assets/painel.js"></script>
 <script src="/assets/painel2.js"></script>
 <script src="/assets/painel3.js"></script>
+<script src="/assets/pedagogico.js"></script>
 <script src="/assets/painel4.js"></script>
+<script src="/assets/painel5.js"></script>
 </body>
 </html>
