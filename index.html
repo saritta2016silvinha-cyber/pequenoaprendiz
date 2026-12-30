@@ -326,6 +326,12 @@
       <div><label>Nome da contratada (assinatura)</label><input id="c-ct-nome"></div>
       <div><label>CPF da contratada</label><input id="c-ct-cpf" data-mask="cpf"></div>
     </div>
+    <h2 style="margin-top:18px">Prazos de assinatura</h2>
+    <div class="g">
+      <div><label>Validade do código de assinatura</label><select id="c-otp"><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option><option value="240">4 horas</option><option value="720">12 horas</option><option value="1440">24 horas</option></select></div>
+      <div><label>Validade do link de assinatura</label><select id="c-link"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option><option value="60">60 dias</option><option value="90">90 dias</option></select></div>
+    </div>
+    <p class="sub" style="margin-top:8px">O código de 6 números é pedido pelo responsável na hora de assinar. Os novos prazos valem para os próximos códigos e links gerados.</p>
     <p class="sub" style="margin-top:10px" id="c-modelo"></p>
     <div class="acoes"><button type="button" class="b1 sm" id="c-modelo-ed">Editar o texto do modelo de contrato</button><button type="button" class="b3 sm" id="c-modelo-rest">Restaurar o modelo original</button></div>
   </section>

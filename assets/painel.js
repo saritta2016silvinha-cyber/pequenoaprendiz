@@ -1,6 +1,7 @@
 // Painel do Espaço Pequeno Aprendiz (v2)
 var CC = window.ContratoCore, PACOTES = CC.PACOTES, MESES = CC.MESES;
 var f = document.getElementById("f");
+var DIAS_PG = [5, 15, 30];
 function q(s) { return document.querySelector(s); }
 function qa(s) { return [].slice.call(document.querySelectorAll(s)); }
 function v(n) { var e = f.elements[n]; return e ? String(e.value || "").trim() : ""; }
@@ -330,11 +331,12 @@ q("#t-contratos").addEventListener("change", async function (e) {
   var p = q("#pacote");
   PACOTES.forEach(function (k, i) { var o = document.createElement("option"); o.value = i; o.textContent = "Pequeno Aprendiz " + k[0] + " · " + k[1] + " · R$ " + brl(k[2]) + "/mês"; p.appendChild(o); });
   var np = q("#nparc"); for (var i = 1; i <= 12; i++) { var o = document.createElement("option"); o.value = i; o.textContent = i + (i == 1 ? " parcela" : " parcelas"); np.appendChild(o); } np.value = 12;
-  var dv = q("#diavenc"); for (var d = 1; d <= 28; d++) { var o2 = document.createElement("option"); o2.value = d; o2.textContent = d; dv.appendChild(o2); } dv.value = 10;
+  var dv = q("#diavenc"); DIAS_PG.forEach(function (d) { var o2 = document.createElement("option"); o2.value = d; o2.textContent = "dia " + d + (d == 30 ? " (fevereiro: dia 28)" : ""); dv.appendChild(o2); }); dv.value = 5;
   var mi = q("#mes_ini"); MESES.forEach(function (m, i) { var o3 = document.createElement("option"); o3.value = i; o3.textContent = m; mi.appendChild(o3); });
 })();
 function formDados() { var o = {}; [].forEach.call(f.elements, function (e) { if (e.type == "checkbox") { if (e.id) o["#" + e.id] = e.checked; } else if (e.name) o[e.name] = e.value; }); return o; }
-function carregarForm(o) { f.reset(); var em = q("#s_emerg_mesmo"); if (em) em.checked = false; q("#rl_mesmo").checked = true; q("#nparc").value = 12; q("#diavenc").value = 10; [].forEach.call(f.elements, function (e) { if (e.type == "checkbox") { if (("#" + e.id) in o) e.checked = o["#" + e.id]; } else if (e.name && (e.name in o)) e.value = o[e.name]; }); if (f._emerg) f._emerg(); resumo(); }
+function carregarForm(o) { f.reset(); var em = q("#s_emerg_mesmo"); if (em) em.checked = false; q("#rl_mesmo").checked = true; q("#nparc").value = 12; q("#diavenc").value = 5;
+  var dvs = q("#diavenc"); if (o.diavenc && !dvs.querySelector("option[value='" + o.diavenc + "']")) { var ox = document.createElement("option"); ox.value = o.diavenc; ox.textContent = "dia " + o.diavenc + " (valor anterior)"; dvs.appendChild(ox); } [].forEach.call(f.elements, function (e) { if (e.type == "checkbox") { if (("#" + e.id) in o) e.checked = o["#" + e.id]; } else if (e.name && (e.name in o)) e.value = o[e.name]; }); if (f._emerg) f._emerg(); resumo(); }
 function calc() { return CC.calc(formDados()); }
 function valores() { return CC.valores(formDados()); }
 function tituloArq(aluno) { return "Contrato 2027 - " + (String(aluno || "").trim() || "aluno"); }
@@ -354,7 +356,7 @@ function resumo() {
     if (c.mf > 11) t += " <b style='color:#b00'>Atenção: as parcelas passam de dezembro. Escolha um mês inicial mais cedo.</b>";
     if (Math.abs(c.dif) >= 0.01) t += " <b style='color:#b00'>Atenção: o total não divide igualmente em " + c.n + " parcelas (diferença de R$ " + brl(c.dif) + "). Ajuste o valor total ou o nº de parcelas.</b>";
   }
-  var ass = v("dt_ass"), lim = ass ? addDias(ass, 5) : "", prim = c.forma == "vista" ? v("dt_vista") : ("2027-" + pad2(c.mi + 1) + "-" + pad2(c.dia));
+  var ass = v("dt_ass"), lim = ass ? addDias(ass, 5) : "", prim = c.forma == "vista" ? v("dt_vista") : ("2027-" + pad2(c.mi + 1) + "-" + pad2(Math.min(c.dia, new Date(2027, c.mi + 1, 0).getDate())));
   if (lim && prim && prim > lim) t += " <b style='color:#b00'>Atenção: pelo item 2.4, a 1ª parcela precisa ser paga em até 5 dias da assinatura (até " + dmy(lim) + "), mas o 1º vencimento está em " + dmy(prim) + ". Ajuste o vencimento ou a data da assinatura.</b>";
   var h = horario(v("horario_id"));
   if (h) { var oc = DB.ocup[h.id] || 0, meu = EDIT && EDIT.horario_id == h.id; if (!meu && oc >= h.capacidade) t += " <b style='color:#b00'>Atenção: o horário " + esc(h.nome) + " está lotado (" + oc + "/" + h.capacidade + ").</b>"; }
@@ -574,7 +576,7 @@ q("#modal-box").addEventListener("click", async function (e) {
 async function gerarParcelasManual(id) {
   var c = contrato(id), d = c.dados || {}, rows = [];
   if (c.forma == "vista") rows.push({ contrato_id: id, numero: 1, vencimento: d.dt_vista || hojeISO(), valor: c.valor_total });
-  else for (var i = 0; i < c.n_parcelas; i++) rows.push({ contrato_id: id, numero: i + 1, vencimento: "2027-" + pad2(c.mes_ini + i + 1) + "-" + pad2(c.dia_venc || 10), valor: c.valor_parcela });
+  else for (var i = 0; i < c.n_parcelas; i++) { var mm = c.mes_ini + i + 1, ult = new Date(2027, mm, 0).getDate(); rows.push({ contrato_id: id, numero: i + 1, vencimento: "2027-" + pad2(mm) + "-" + pad2(Math.min(c.dia_venc || 5, ult)), valor: c.valor_parcela }); }
   var r = await sb.from("parcelas").insert(rows); if (r.error) return erro(r.error);
   await recarregar(); abrirDetalhe(id); toast(rows.length + " parcela(s) criada(s) para controle manual.");
 }
@@ -1065,6 +1067,7 @@ async function carregarConfig() {
     q("#c-asaas-env").value = c.asaas_env; q("#c-asaas-ok").innerHTML = c.asaas_key_ok ? "<span class='ok-txt'>(configurada)</span>" : "<span class='erro-txt'>(não configurada)</span>";
     q("#c-wh-url").textContent = c.webhook_url; q("#c-wh-token").textContent = c.asaas_webhook_token || "(salve as configurações para gerar)";
     q("#c-smtp-user").value = c.smtp_user; q("#c-smtp-ok").innerHTML = c.smtp_pass_ok ? "<span class='ok-txt'>(configurada)</span>" : "<span class='erro-txt'>(não configurada)</span>";
+    q("#c-otp").value = c.otp_minutos || "60"; q("#c-link").value = c.link_dias || "30";
     q("#c-smtp-nome").value = c.smtp_nome; q("#c-app-url").value = c.app_url || location.origin; q("#c-ct-nome").value = c.contratada_nome; q("#c-ct-cpf").value = c.contratada_cpf;
     var m = await sb.from("modelos").select("versao,created_at").order("created_at", { ascending: false }).limit(1);
     q("#c-modelo").innerHTML = m.data && m.data.length ? "Modelo de contrato em uso (painel e link de matrícula): versão <b>" + esc(m.data[0].versao) + "</b>" + (modeloProprio() ? ", com texto editado no sistema." : ", texto original.") : "<span class='erro-txt'>O modelo de contrato ainda não foi publicado (recarregue a página).</span>";
@@ -1074,7 +1077,7 @@ async function carregarConfig() {
 q("#c-salvar").onclick = async function () {
   try {
     await api("cfg_set", { asaas_env: q("#c-asaas-env").value, asaas_key: q("#c-asaas-key").value, smtp_user: q("#c-smtp-user").value, smtp_pass: q("#c-smtp-pass").value.replace(/\s+/g, ""),
-      smtp_nome: q("#c-smtp-nome").value, app_url: q("#c-app-url").value.replace(/\/$/, ""), contratada_nome: q("#c-ct-nome").value, contratada_cpf: q("#c-ct-cpf").value });
+      smtp_nome: q("#c-smtp-nome").value, app_url: q("#c-app-url").value.replace(/\/$/, ""), contratada_nome: q("#c-ct-nome").value, contratada_cpf: q("#c-ct-cpf").value, otp_minutos: q("#c-otp").value, link_dias: q("#c-link").value });
     q("#c-asaas-key").value = ""; q("#c-smtp-pass").value = ""; await carregarConfig(); window.APP_URL = CFG.app_url || location.origin; toast("Configurações salvas.");
   } catch (e) { erro(e); }
 };

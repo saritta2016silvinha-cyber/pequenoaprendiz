@@ -38,6 +38,14 @@ async function cfg(keys: string[]) {
 async function evento(contrato_id: string | null, tipo: string, detalhe: unknown, ip = "") {
   await db.from("eventos").insert({ contrato_id, tipo, detalhe, ip });
 }
+async function prazos() {
+  const c = await cfg(["otp_minutos", "link_dias"]);
+  const min = Math.min(1440, Math.max(5, parseInt(c.otp_minutos || "60") || 60));
+  const dias = Math.min(180, Math.max(1, parseInt(c.link_dias || "30") || 30));
+  return { min, dias, expira: new Date(Date.now() + dias * 86400_000).toISOString() };
+}
+function textoMin(m: number) { return m % 1440 === 0 ? (m / 1440) + " dia(s)" : m % 60 === 0 ? (m / 60) + (m === 60 ? " hora" : " horas") : m + " minutos"; }
+function venc2027(mes: number, dia: number) { const ult = new Date(Date.UTC(2027, mes, 0)).getUTCDate(); return `2027-${pad(mes)}-${pad(Math.min(dia, ult))}`; }
 async function appUrl() {
   const c = await cfg(["app_url"]);
   if (!c.app_url) throw new Err("Configure o endereço do sistema em Configurações.");
@@ -144,7 +152,7 @@ async function gerarCobrancas(c: any, por: string, ip = "") {
     const due = d.dt_vista && d.dt_vista >= hoje() ? d.dt_vista : new Date(Date.now() + 3 * 86400_000).toISOString().slice(0, 10);
     pays = [await asaas("/payments", "POST", { customer: cust.id, billingType: "UNDEFINED", value: Number(c.valor_total), dueDate: due, description: desc, externalReference: c.codigo })];
   } else {
-    let due = `2027-${pad((c.mes_ini ?? 0) + 1)}-${pad(c.dia_venc || 10)}`;
+    let due = venc2027((c.mes_ini ?? 0) + 1, c.dia_venc || 10);
     if (due < hoje()) due = new Date(Date.now() + 3 * 86400_000).toISOString().slice(0, 10);
     const p = await asaas("/payments", "POST", { customer: cust.id, billingType: "UNDEFINED", dueDate: due, installmentCount: c.n_parcelas,
       installmentValue: Number(c.valor_parcela), description: desc, externalReference: c.codigo });
@@ -320,14 +328,15 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
     const { count } = await db.from("otp").select("id", { count: "exact", head: true }).eq("contrato_id", c.id).eq("papel", b.papel).gte("created_at", new Date(Date.now() - 3600_000).toISOString());
     if ((count || 0) >= 5) throw new Err("Muitos códigos pedidos. Aguarde 1 hora e tente de novo.");
     const codigo = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+    const { min } = await prazos();
     let canal = "escola";
     try {
       if (await email(d.email, "Código para assinar · Espaço Pequeno Aprendiz",
-        `<p>Olá, ${esc(d.nome)}.</p><p>Seu código para assinar ${c.tipo === "aditivo" ? "o termo aditivo" : "o contrato"} do(a) aluno(a) <b>${esc(c.aluno)}</b> é:</p><p style="font-size:28px;font-weight:bold;letter-spacing:4px">${codigo}</p><p>O código vale por 15 minutos. Se você não pediu, ignore este e-mail.</p><p>Espaço Pequeno Aprendiz</p>`)) canal = "email";
+        `<p>Olá, ${esc(d.nome)}.</p><p>Seu código para assinar ${c.tipo === "aditivo" ? "o termo aditivo" : "o contrato"} do(a) aluno(a) <b>${esc(c.aluno)}</b> é:</p><p style="font-size:28px;font-weight:bold;letter-spacing:4px">${codigo}</p><p>O código vale por ${textoMin(min)}. Se você não pediu, ignore este e-mail.</p><p>Espaço Pequeno Aprendiz</p>`)) canal = "email";
     } catch (e) { await evento(c.id, "erro_email", { msg: String(e) }, ipOf(req)); }
-    await db.from("otp").insert({ contrato_id: c.id, papel: b.papel, codigo, canal, expira: new Date(Date.now() + 15 * 60_000).toISOString() });
+    await db.from("otp").insert({ contrato_id: c.id, papel: b.papel, codigo, canal, expira: new Date(Date.now() + min * 60_000).toISOString() });
     await evento(c.id, "codigo_enviado", { papel: b.papel, canal }, ipOf(req));
-    return { canal, email: canal === "email" ? maskEmail(d.email) : "" };
+    return { canal, email: canal === "email" ? maskEmail(d.email) : "", validade: textoMin(min) };
   },
   async sign_submit(b, req) {
     const ip = ipOf(req);
@@ -415,6 +424,7 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
     if (!c) throw new Err("Escolha o pacote.");
     if (c.forma === "parc" && c.mf > 11) throw new Err("As parcelas não podem passar de dezembro: escolha um mês inicial mais cedo ou menos parcelas.");
     if (c.forma === "parc" && Math.abs(c.dif) >= 0.01) throw new Err("O valor não divide igualmente nesse número de parcelas: escolha outro.");
+    if (c.forma === "parc" && ![5, 15, 30].includes(c.dia)) throw new Err("Escolha o dia de pagamento: 5, 15 ou 30.");
     const { count: nh } = await db.from("horarios").select("id", { count: "exact", head: true }).eq("ativo", true);
     let lotado = false;
     if ((nh || 0) > 0) {
@@ -428,7 +438,7 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
       const documento = CC.renderizar(body, d, { fixo: true });
       const token = rand(24);
       const { data: novo, error } = await db.from("contratos").insert({ ...camposContrato(d, c), status: "enviado", origem: "link", documento,
-        documento_hash: await sha256(documento), token, token_expira: new Date(Date.now() + 30 * 86400_000).toISOString() }).select("id").single();
+        documento_hash: await sha256(documento), token, token_expira: (await prazos()).expira }).select("id").single();
       if (error) throw new Err(error.message);
       await db.from("convites").update({ usado_em: new Date().toISOString(), contrato_id: novo.id }).eq("id", cv.id);
       await db.from("pre_matriculas").insert({ status: "convertida", dados: d, aluno: d.al_nome, responsavel: d.c1_nome, telefone: d.c1_tel, pacote_idx: c.idx, horario_id: d.horario_id || null, contrato_id: novo.id, ip, obs: "Preenchido pelo link de matrícula" });
@@ -489,7 +499,7 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
     if (!digits(c.dados?.c1_cpf)) throw new Err("Informe o CPF do Contratante 1: ele é usado para confirmar a assinatura.");
     if (String(c.dados?.c2_nome || "").trim() && !digits(c.dados?.c2_cpf)) throw new Err("Informe o CPF do Contratante 2.");
     const token = rand(24), documento_hash = await sha256(c.documento);
-    await db.from("contratos").update({ status: "enviado", token, documento_hash, token_expira: new Date(Date.now() + 30 * 86400_000).toISOString() }).eq("id", c.id);
+    await db.from("contratos").update({ status: "enviado", token, documento_hash, token_expira: (await prazos()).expira }).eq("id", c.id);
     await evento(c.id, "enviado", { por: a.email, documento_hash }, ipOf(req));
     return { token, documento_hash };
   },
@@ -531,7 +541,7 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
     const data = /^\d{4}-\d{2}-\d{2}$/.test(String(b.data || "")) ? String(b.data) : hoje();
     if (c.status === "rascunho") {
       const token = rand(24), documento_hash = await sha256(c.documento);
-      await db.from("contratos").update({ status: "enviado", token, documento_hash, token_expira: new Date(Date.now() + 30 * 86400_000).toISOString() }).eq("id", c.id);
+      await db.from("contratos").update({ status: "enviado", token, documento_hash, token_expira: (await prazos()).expira }).eq("id", c.id);
       c = await contratoPor("id", c.id);
     }
     const { data: ja } = await db.from("assinaturas").select("papel").eq("contrato_id", c.id);
@@ -582,7 +592,7 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
     const c = CC.calc(d, { fixo: true });
     if (!c) throw new Err("Pré-matrícula sem pacote.");
     const documento = CC.renderizar(await modeloBody(), d, { fixo: true });
-    const extra: any = b.enviar ? { status: "enviado", token: rand(24), token_expira: new Date(Date.now() + 30 * 86400_000).toISOString(), documento_hash: await sha256(documento) } : { status: "rascunho" };
+    const extra: any = b.enviar ? { status: "enviado", token: rand(24), token_expira: (await prazos()).expira, documento_hash: await sha256(documento) } : { status: "rascunho" };
     const { data: novo, error } = await db.from("contratos").insert({ ...camposContrato(d, c), documento, origem: "prematricula", ...extra }).select("id").single();
     if (error) throw new Err(error.message);
     await db.from("pre_matriculas").update({ status: "convertida", contrato_id: novo.id }).eq("id", pm.id);
@@ -617,7 +627,7 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
     const { data: novo, error } = await db.from("contratos").insert({ tipo: "aditivo", pai_id: pai.id, status: "enviado", origem: "painel", aditivo: ad, dados: pai.dados,
       aluno: pai.aluno, responsavel: pai.responsavel, responsavel_cpf: pai.responsavel_cpf, responsavel_email: pai.responsavel_email, responsavel_tel: pai.responsavel_tel,
       pacote: ad.novo_pacote, valor_parcela: ad.novo_valor_parcela, n_parcelas: pai.n_parcelas, forma: pai.forma, horario_id: pai.horario_id,
-      documento, documento_hash: await sha256(documento), token, token_expira: new Date(Date.now() + 30 * 86400_000).toISOString() }).select("id").single();
+      documento, documento_hash: await sha256(documento), token, token_expira: (await prazos()).expira }).select("id").single();
     if (error) throw new Err(error.message);
     await evento(pai.id, "aditivo_criado", { por: a.email, para: ad.novo_pacote }, ipOf(req));
     return { id: novo.id, token };
@@ -677,16 +687,16 @@ const H: Record<string, (b: any, req: Request) => Promise<unknown>> = {
   // ===== configurações e Asaas =====
   async cfg_get(_b, req) {
     await adminTotal(req);
-    const c = await cfg(["asaas_env", "asaas_key", "asaas_webhook_token", "smtp_user", "smtp_pass", "smtp_nome", "app_url", "contratada_nome", "contratada_cpf"]);
+    const c = await cfg(["asaas_env", "asaas_key", "asaas_webhook_token", "smtp_user", "smtp_pass", "smtp_nome", "app_url", "contratada_nome", "contratada_cpf", "otp_minutos", "link_dias"]);
     return { asaas_env: c.asaas_env || "sandbox", asaas_key_ok: !!c.asaas_key, asaas_webhook_token: c.asaas_webhook_token || "",
       smtp_user: c.smtp_user || "", smtp_pass_ok: !!c.smtp_pass, smtp_nome: c.smtp_nome || "Espaço Pequeno Aprendiz",
       app_url: c.app_url || "", contratada_nome: c.contratada_nome || "Sara Raquel de Lima Rozendo", contratada_cpf: c.contratada_cpf || "136.213.074-51",
-      webhook_url: SB_URL + "/functions/v1/api?asaas=1" };
+      webhook_url: SB_URL + "/functions/v1/api?asaas=1", otp_minutos: c.otp_minutos || "60", link_dias: c.link_dias || "30" };
   },
   async cfg_publica(_b, req) { await membro(req); const c = await cfg(["app_url"]); return { app_url: c.app_url || "" }; },
   async cfg_set(b, req) {
     const a = await adminTotal(req);
-    const perm = ["asaas_env", "asaas_key", "smtp_user", "smtp_pass", "smtp_nome", "app_url", "contratada_nome", "contratada_cpf"];
+    const perm = ["asaas_env", "asaas_key", "smtp_user", "smtp_pass", "smtp_nome", "app_url", "contratada_nome", "contratada_cpf", "otp_minutos", "link_dias"];
     const rows: any[] = perm.filter((k) => typeof b[k] === "string" && b[k].trim() !== "").map((k) => ({ chave: k, valor: b[k].trim(), updated_at: new Date().toISOString() }));
     const cur = await cfg(["asaas_webhook_token"]);
     if (!cur.asaas_webhook_token || b.novo_webhook_token) rows.push({ chave: "asaas_webhook_token", valor: rand(20), updated_at: new Date().toISOString() });

@@ -9,15 +9,16 @@
   var p = q("#pacote");
   CC.PACOTES.forEach(function (k, i) { var o = document.createElement("option"); o.value = i; o.textContent = "Pequeno Aprendiz " + k[0] + " · " + k[1] + " por semana · R$ " + brl(k[2]) + "/mês"; p.appendChild(o); });
   var np = q("#nparc"); for (var i = 1; i <= 12; i++) { var o = document.createElement("option"); o.value = i; o.textContent = i + (i == 1 ? " parcela" : " parcelas"); np.appendChild(o); } np.value = 12;
-  var dv = q("#diavenc"); [5, 10, 15, 20, 25].forEach(function (d) { var o2 = document.createElement("option"); o2.value = d; o2.textContent = "dia " + d; dv.appendChild(o2); }); dv.value = 10;
+  var dv = q("#diavenc"); dv.innerHTML = "<option value=''>Escolha</option>"; [5, 15, 30].forEach(function (d) { var o2 = document.createElement("option"); o2.value = d; o2.textContent = "Todo dia " + d + (d == 30 ? " (em fevereiro, dia 28)" : ""); dv.appendChild(o2); });
+  var lbd = dv.closest("div").querySelector("label"); if (lbd) lbd.textContent = "Melhor dia para pagamento";
   var mi = q("#mes_ini"); CC.MESES.forEach(function (m, i) { var o3 = document.createElement("option"); o3.value = i; o3.textContent = m + "/2027"; mi.appendChild(o3); });
   f.elements.c1_nac.value = "brasileira";
   ligarEmergencia(f);
 
   function obg() {
     var tem = INFO && INFO.horarios && INFO.horarios.length;
-    if (!T) return ["c1_nome", "c1_cpf", "c1_tel", "al_nome", "al_nasc", "pacote"].concat(tem ? ["horario_id"] : []);
-    return listaObrigatorios(f, { horario: tem });
+    if (!T) return ["c1_nome", "c1_cpf", "c1_tel", "al_nome", "al_nasc", "pacote"].concat(tem ? ["horario_id"] : []).concat(v("forma") != "vista" ? ["diavenc"] : []);
+    var l = listaObrigatorios(f, { horario: tem }); if (v("forma") != "vista") l.push("diavenc"); return l;
   }
   function resumo() {
     marcarObrigatorios(f, obg());
@@ -29,7 +30,7 @@
     q("#vtotal").value = c ? brl(c.total) : "";
     if (!c) { el.textContent = "Escolha o pacote."; return; }
     var t = "<b>Pequeno Aprendiz " + c.pk[0] + "</b> (" + c.pk[1] + " por semana): total anual de R$ " + brl(c.total) + ". ";
-    t += c.forma == "vista" ? "Pagamento à vista." : c.n + "x de <b>R$ " + brl(c.parc) + "</b>, vencendo no dia " + c.dia + ", de " + CC.MESES[c.mi] + " a " + (CC.MESES[c.mf] || "?") + " de 2027.";
+    t += c.forma == "vista" ? "Pagamento à vista." : c.n + "x de <b>R$ " + brl(c.parc) + "</b>, com pagamento todo dia " + (v("diavenc") ? c.dia + (c.dia == 30 ? " (em fevereiro, dia 28)" : "") : "(escolha o dia)") + ", de " + CC.MESES[c.mi] + " a " + (CC.MESES[c.mf] || "?") + " de 2027.";
     if (c.forma != "vista" && c.mf > 11) t += " <b style='color:#b00'>As parcelas passam de dezembro: escolha um mês inicial mais cedo ou menos parcelas.</b>";
     if (c.forma != "vista" && Math.abs(c.dif) >= 0.01) t += " <b style='color:#b00'>Esse valor não divide igualmente em " + c.n + " parcelas: escolha outro número de parcelas.</b>";
     el.innerHTML = t;

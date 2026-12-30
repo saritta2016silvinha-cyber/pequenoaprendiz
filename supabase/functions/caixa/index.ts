@@ -5,6 +5,7 @@ const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: 
 class Err extends Error { s: number; constructor(m: string, s = 400) { super(m); this.s = s; } }
 const pad = (n: number) => String(n).padStart(2, "0");
 const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+function venc2027(mes: number, dia: number) { const ult = new Date(Date.UTC(2027, mes, 0)).getUTCDate(); return `2027-${pad(mes)}-${pad(Math.min(dia, ult))}`; }
 const FORMAS = ["PIX", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Boleto", "Transferência"];
 
 async function membroFinanceiro(req: Request) {
@@ -69,7 +70,7 @@ Deno.serve(async (req) => {
       if (!ps?.length) {
         const rows: any[] = [];
         if (c.forma === "vista") rows.push({ contrato_id: c.id, numero: 1, vencimento: data, valor: c.valor_total, status: "pendente" });
-        else for (let i = 0; i < c.n_parcelas; i++) rows.push({ contrato_id: c.id, numero: i + 1, vencimento: i === 0 ? data : `2027-${pad(Math.min(12, (c.mes_ini ?? 0) + i + 1))}-${pad(c.dia_venc || 10)}`, valor: c.valor_parcela, status: "pendente" });
+        else for (let i = 0; i < c.n_parcelas; i++) rows.push({ contrato_id: c.id, numero: i + 1, vencimento: i === 0 ? data : venc2027(Math.min(12, (c.mes_ini ?? 0) + i + 1), c.dia_venc || 10), valor: c.valor_parcela, status: "pendente" });
         const r = await db.from("parcelas").insert(rows).select("*");
         if (r.error) throw new Err(r.error.message);
         ps = r.data!.sort((x: any, y: any) => x.numero - y.numero);

@@ -39,8 +39,8 @@
     try {
       var r = await api("sign_otp", { token: TOKEN, papel: q("#papel").value, cpf: q("#cpf").value });
       q("#codigo-info").style.display = "block";
-      q("#codigo-info").innerHTML = r.canal == "email" ? "Enviamos um código para o e-mail <b>" + esc(r.email) + "</b>. Confira também a caixa de spam. O código vale por 15 minutos."
-        : "Peça o código de 6 números à escola pelo WhatsApp <b>(87) 98183-8377</b>. O código vale por 15 minutos.";
+      q("#codigo-info").innerHTML = r.canal == "email" ? "Enviamos um código para o e-mail <b>" + esc(r.email) + "</b>. Confira também a caixa de spam. O código vale por " + esc(r.validade || "1 hora") + "."
+        : "Peça o código de 6 números à escola pelo WhatsApp <b>(87) 98183-8377</b>. O código vale por " + esc(r.validade || "1 hora") + ".";
       q("#codigo-box").style.display = "block"; q("#cpf").disabled = true; q("#papel").disabled = true;
       passo("p-assinar"); if (!pad) pad = assinaturaPad(q("#pad"));
       setTimeout(function () { b.disabled = false; b.textContent = "Reenviar código"; }, 30000);
