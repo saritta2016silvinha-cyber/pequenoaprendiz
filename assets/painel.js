@@ -518,7 +518,7 @@ async function abrirDetalhe(id) {
   var cab = adit ? (c.tipo == "rescisao" ? "Termo de rescisão nº " : "Termo aditivo nº ") + esc(c.codigo) + " do contrato nº " + esc(pai ? pai.codigo : "") : "Contrato nº " + esc(c.codigo) + " · " + esc(c.pacote || "") + (c.valor_total ? " · R$ " + brl(c.valor_total) : "");
   abrirModal("<div style='display:flex;justify-content:space-between;gap:10px;align-items:flex-start'><div><h3>" + esc(c.aluno || "(sem nome)") + "</h3><span class='st " + s[0] + "'>" + s[1] + "</span> <span class='mini' style='display:inline'>" + cab + "</span></div><button class='b3 sm' data-fechar>Fechar</button></div>" +
     (adit && pai ? "<p class='sub' style='margin-top:8px'><a href='#' data-det='" + pai.id + "'>Abrir o contrato principal</a></p>" : "") +
-    "<div class='acoes'>" + A.join("") + "</div>" +
+    acoesDetalhe(A, c) +
     (c.status == "enviado" ? "<p class='sub'>Link de assinatura (válido até " + dmy(String(c.token_expira).slice(0, 10)) + "):</p><div class='code'>" + esc(linkAssinatura(c)) + "</div>" : "") +
     "<div id='det-extra'></div>" + hsel +
     "<h4>Assinaturas</h4><ul class='lista'>" + sig + "</ul>" +
@@ -541,6 +541,26 @@ function rotuloEvento(e) {
   return m[e.tipo] || e.tipo;
 }
 
+var GRUPOS_ACAO = [["Assinatura", ["wa", "copiar", "codigo", "contratada", "presencial", "editar-env", "rascunho", "enviar"]],
+  ["Documentos", ["pdf", "pdfass", "word", "verdados", "texto", "declaracao", "copia-wa", "copia-email"]],
+  ["Financeiro", ["p1-pago", "p1-wa", "asaas", "sync", "manual", "notificar", "asaas-canc"]],
+  ["Mais opções", ["editar", "aditivo", "rescisao", "cancelar", "excluir"]]];
+function acoesDetalhe(A, c) {
+  var it = A.map(function (h) { var m = h.match(/data-a='([^']+)'[^>]*>([\s\S]*?)<\/button>/); return m ? { a: m[1], t: m[2], perigo: /class='b4/.test(h) } : null; }).filter(Boolean);
+  var prim = c.status == "rascunho" ? ["editar", "enviar"] : c.status == "enviado" ? ["wa", "presencial"] : ["p1-pago", "copia-wa", "declaracao"];
+  var top = prim.filter(function (a) { return it.some(function (x) { return x.a == a; }); }).slice(0, 2);
+  var h = "<div class='acoes-det'>" + top.map(function (a, i) { var x = it.filter(function (y) { return y.a == a; })[0]; return "<button class='" + (i ? "b6" : "b1") + " sm' data-a='" + a + "'>" + ({ wa: "Enviar link (WhatsApp)", presencial: "Assinatura presencial", "copia-wa": "Enviar cópia (WhatsApp)", "p1-pago": "Registrar 1ª parcela" }[a] || x.t) + "</button>"; }).join("");
+  GRUPOS_ACAO.forEach(function (g) {
+    var l = it.filter(function (x) { return g[1].indexOf(x.a) >= 0 && top.indexOf(x.a) < 0; });
+    if (!l.length) return;
+    h += "<details class='menu-acao'><summary>" + g[0] + "</summary><div class='menu'>" + l.map(function (x) { return "<button class='mi" + (x.perigo ? " perigo" : "") + "' data-a='" + x.a + "'>" + x.t + "</button>"; }).join("") + "</div></details>";
+  });
+  return h + "</div>";
+}
+document.addEventListener("click", function (e) {
+  var dentro = e.target.closest(".menu-acao");
+  qa(".menu-acao[open]").forEach(function (d) { if (d !== dentro || e.target.closest(".menu button")) d.open = false; });
+});
 q("#modal-box").addEventListener("click", async function (e) {
   var b = e.target.closest("button"); if (!b) return; var id = q("#modal-box").dataset.id, c = contrato(id);
   try {
