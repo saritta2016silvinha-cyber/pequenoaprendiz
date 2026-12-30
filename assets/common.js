@@ -156,3 +156,24 @@ function limparHTML(h) {
   [].forEach.call(r.querySelectorAll("*"), function (e) { [].slice.call(e.attributes).forEach(function (a) { if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value) || a.name == "contenteditable") e.removeAttribute(a.name); }); });
   return r.innerHTML;
 }
+
+// Contato de emergência igual ao do responsável (Contratante 1)
+function ligarEmergencia(form) {
+  var el = form.elements.s_emerg1; if (!el || form._emerg) return;
+  var lab = document.createElement("label"); lab.className = "mesmo";
+  lab.innerHTML = "<input type='checkbox' id='s_emerg_mesmo'><span>Mesmo contato registrado no contrato (Contratante 1)</span>";
+  el.closest("div").appendChild(lab);
+  var cb = lab.querySelector("input");
+  var VINC = { mae: "mãe", pai: "pai", tutor: "tutor(a)", guard: "guardião(ã)" };
+  function g(n) { var e = form.elements[n]; return e ? String(e.value || "").trim() : ""; }
+  function aplicar() {
+    if (cb.checked) {
+      var vi = g("c1_vinc") == "outro" ? g("c1_vinc_outro") : VINC[g("c1_vinc")];
+      el.value = [g("c1_nome") + (vi ? " (" + vi + ")" : ""), g("c1_tel")].filter(function (x) { return x.trim(); }).join(", ");
+      el.readOnly = true; el.classList.remove("erro");
+    } else el.readOnly = false;
+  }
+  cb.addEventListener("change", function () { if (!cb.checked) el.value = ""; aplicar(); });
+  ["input", "change"].forEach(function (ev) { form.addEventListener(ev, function (e) { if (cb.checked && /^c1_(nome|tel|vinc|vinc_outro)$/.test(e.target.name || "")) setTimeout(aplicar, 0); }); });
+  form._emerg = aplicar;
+}

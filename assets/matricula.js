@@ -12,6 +12,7 @@
   var dv = q("#diavenc"); [5, 10, 15, 20, 25].forEach(function (d) { var o2 = document.createElement("option"); o2.value = d; o2.textContent = "dia " + d; dv.appendChild(o2); }); dv.value = 10;
   var mi = q("#mes_ini"); CC.MESES.forEach(function (m, i) { var o3 = document.createElement("option"); o3.value = i; o3.textContent = m + "/2027"; mi.appendChild(o3); });
   f.elements.c1_nac.value = "brasileira";
+  ligarEmergencia(f);
 
   function obg() {
     var tem = INFO && INFO.horarios && INFO.horarios.length;
