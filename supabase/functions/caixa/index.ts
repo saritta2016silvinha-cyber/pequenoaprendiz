@@ -8,6 +8,16 @@ const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10
 function venc2027(mes: number, dia: number) { const ult = new Date(Date.UTC(2027, mes, 0)).getUTCDate(); return `2027-${pad(mes)}-${pad(Math.min(dia, ult))}`; }
 const FORMAS = ["PIX", "Dinheiro", "Cartão de crédito", "Cartão de débito", "Boleto", "Transferência"];
 
+async function acessoOk(jwt: string) {
+  const r = await fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/is_membro", { method: "POST", headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, Authorization: "Bearer " + jwt, "Content-Type": "application/json" }, body: "{}" });
+  return r.ok && (await r.json()) === true;
+}
+async function pedirAprovacao(a: any, tipo: string, descricao: string, payload: unknown) {
+  const { error } = await db.from("aprovacoes").insert({ tipo, descricao, payload, solicitado_por: a.user_id, email: a.email });
+  if (error) throw new Err(error.message);
+  await db.from("alertas").insert({ tipo: "aprovacao", titulo: "Aprovação pendente: " + descricao, detalhe: { por: a.email, tipo } });
+  return { pendente: true, msg: "Pedido enviado para aprovação do administrador do sistema." };
+}
 async function membroFinanceiro(req: Request) {
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt) throw new Err("Não autenticado.", 401);
@@ -15,6 +25,7 @@ async function membroFinanceiro(req: Request) {
   if (error || !data.user) throw new Err("Sessão expirada. Entre novamente.", 401);
   const { data: a } = await db.from("admins").select("*").eq("user_id", data.user.id).maybeSingle();
   if (!a || !a.ativo) throw new Err("Usuário sem acesso.", 403);
+  if (!(await acessoOk(jwt))) throw new Err("Acesso bloqueado agora (horário, sessão encerrada, sistema desligado ou verificação em duas etapas pendente).", 403);
   const fatores = (data.user.factors || []).filter((f: any) => f.status === "verified");
   let nivel = "aal1"; try { nivel = JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal || "aal1"; } catch { /* token sem aal */ }
   if (fatores.length && nivel !== "aal2") throw new Err("Confirme a verificação em duas etapas para continuar.", 401);
@@ -59,6 +70,7 @@ Deno.serve(async (req) => {
     if (b.acao === "parcela_desfazer") {
       const { data: p } = await db.from("parcelas").select("*").eq("id", b.id).maybeSingle();
       if (!p || p.status !== "pago") throw new Err("Parcela não está paga.");
+      if (a.papel !== "superadmin") return json(await pedirAprovacao(a, "desfazer_pagamento", "Desfazer pagamento da parcela " + p.numero + " (R$ " + Number(p.valor).toFixed(2).replace(".", ",") + ")", { acao: "parcela_desfazer", fn: "caixa", id: p.id, contrato_id: p.contrato_id }));
       if (p.asaas_payment_id) {
         await asaas("/payments/" + p.asaas_payment_id + "/undoReceivedInCash");
       }

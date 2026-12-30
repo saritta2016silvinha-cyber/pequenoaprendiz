@@ -323,10 +323,59 @@
   <div class="tools">
     <select id="au-tab"><option value="">Todas as áreas</option><option value="contratos">Contratos</option><option value="assinaturas">Assinaturas</option><option value="parcelas">Parcelas</option><option value="despesas">Despesas</option><option value="admins">Usuários</option><option value="config">Configurações</option><option value="config_publica">Preferências</option><option value="horarios">Horários</option><option value="pre_matriculas">Pré-matrículas</option><option value="convites">Solicitações</option><option value="comunicados">Comunicados</option><option value="modelos">Modelo do contrato</option></select>
     <select id="au-usu"><option value="">Todos os usuários</option></select>
-    <input type="date" id="au-de"><input type="date" id="au-ate"><span class="esp"></span><button type="button" class="b3 sm" id="au-csv">Exportar CSV</button>
+    <input type="date" id="au-de"><input type="date" id="au-ate"><span class="esp"></span><button type="button" class="b1 sm" id="au-gov" hidden>Relatório de governança</button><button type="button" class="b3 sm" id="au-csv">Exportar CSV</button>
   </div>
   <div class="tw"><table class="ctl"><thead><tr><th>Data e hora</th><th>Usuário</th><th>Área</th><th>Ação</th><th>Alterações</th><th>Aparelho</th></tr></thead><tbody id="t-aud"></tbody></table></div>
   <p class="sub" style="margin-top:8px">Mostra os 300 registros mais recentes do filtro. Ações automáticas do sistema aparecem como "Sistema".</p>
+</div>
+
+<!-- SAÚDE DO SISTEMA -->
+<div class="view" id="v-saude">
+  <div class="tools"><span class="sub" id="sd-hora"></span><span class="esp"></span><button type="button" class="b3 sm" id="sd-atual">Atualizar</button></div>
+  <div class="kpis" id="sd-kpis"></div>
+  <div class="g2s">
+    <section><h2>Integrações</h2><div id="sd-integ"></div></section>
+    <section><h2>Backup e restauração</h2><div id="sd-bkp"></div>
+      <div class="acoes" style="justify-content:flex-start;flex-wrap:wrap"><button type="button" class="b1 sm" id="bk-baixar">Baixar backup agora</button><button type="button" class="b3 sm" id="bk-email">Enviar backup por e-mail</button><button type="button" class="b4 sm" id="bk-rest">Restaurar backup</button><input type="file" id="bk-arq" accept=".json,application/json" hidden></div>
+      <label class="chk" style="margin-top:10px"><input type="checkbox" id="bk-sem"> Enviar backup automático toda segunda-feira por e-mail</label></section>
+  </div>
+  <section><h2>Manutenção programada</h2><p class="sub">Durante o período, só o administrador do sistema entra. Os demais usuários e as páginas públicas mostram o aviso. O sistema volta sozinho no horário final, e um aviso aparece no painel de todos antes do início.</p>
+    <div class="g"><div><label>Início</label><input type="datetime-local" id="mn-ini"></div><div><label>Fim</label><input type="datetime-local" id="mn-fim"></div><div style="grid-column:1/-1"><label>Mensagem (opcional)</label><input id="mn-msg" maxlength="160" placeholder="Ex.: Atualização do sistema. Voltamos às 23h."></div></div>
+    <div class="acoes" style="justify-content:flex-start"><button type="button" class="b1 sm" id="mn-ok">Agendar manutenção</button><button type="button" class="b3 sm" id="mn-canc">Cancelar agendamento</button><span class="sub" id="mn-st"></span></div></section>
+  <div class="g2s">
+    <section><h2>Rotinas automáticas</h2><div class="tw"><table class="ctl"><thead><tr><th>Rotina</th><th>Quando</th><th>Última execução</th></tr></thead><tbody id="sd-rot"></tbody></table></div><h4 style="margin-top:14px">Histórico</h4><div id="sd-hist"></div></section>
+    <section><h2>Erros recentes</h2><div class="tw"><table class="ctl"><thead><tr><th>Quando</th><th>Onde</th><th>Mensagem</th></tr></thead><tbody id="sd-err"></tbody></table></div></section>
+  </div>
+</div>
+
+<!-- SEGURANÇA E ACESSOS -->
+<div class="view" id="v-seg">
+  <div class="kpis" id="sg-kpis"></div>
+  <section><h2>Alertas de segurança<span class="dir"><button type="button" class="b3 sm" id="al-lidos">Marcar todos como lidos</button></span></h2>
+    <div class="g"><div><label>Enviar alertas para o e-mail</label><input type="email" id="al-email" placeholder="Em branco: e-mail do administrador do sistema"></div><div style="display:flex;align-items:flex-end;gap:10px"><label class="chk"><input type="checkbox" id="al-on"> Enviar alertas por e-mail</label><button type="button" class="b1 sm" id="al-salvar">Salvar</button></div></div>
+    <div class="tw" style="margin-top:12px"><table class="ctl"><thead><tr><th>Quando</th><th>Ocorrência</th><th>Origem</th><th></th></tr></thead><tbody id="t-alertas"></tbody></table></div></section>
+  <section><h2>Sessões ativas<span class="dir"><button type="button" class="b3 sm" id="ss-atual">Atualizar</button></span></h2><p class="sub">Encerrar derruba o acesso do aparelho na hora. A pessoa precisa entrar de novo com a senha.</p>
+    <div class="tw"><table class="ctl"><thead><tr><th>Usuário</th><th>Aparelho</th><th>IP</th><th>Conectado desde</th><th>Última atividade</th><th></th></tr></thead><tbody id="t-sessoes"></tbody></table></div></section>
+  <section><h2>Verificação em duas etapas obrigatória</h2><p class="sub">Quem estiver marcado e ainda não tiver o autenticador será obrigado a configurar no próximo login, antes de ver qualquer dado.</p>
+    <label class="chk"><input type="checkbox" id="mf-adm"> Administradores e administrador do sistema</label><div id="mf-cargos" class="perms" style="margin-top:8px"></div>
+    <div class="acoes" style="justify-content:flex-start"><button type="button" class="b1 sm" id="mf-salvar">Salvar exigência</button></div><div id="mf-situ"></div></section>
+  <div class="g2s">
+    <section><h2>Acessos recentes</h2><div class="tw"><table class="ctl"><thead><tr><th>Quando</th><th>Usuário</th><th>Aparelho</th><th>IP</th></tr></thead><tbody id="t-acessos"></tbody></table></div></section>
+    <section><h2>Senhas erradas</h2><div class="tw"><table class="ctl"><thead><tr><th>Quando</th><th>E-mail digitado</th><th>IP</th></tr></thead><tbody id="t-falhas"></tbody></table></div></section>
+  </div>
+</div>
+
+<!-- APROVAÇÕES -->
+<div class="view" id="v-aprov">
+  <div class="tools"><select id="ap-st"><option value="pendente">Pendentes</option><option value="">Todas</option><option value="aprovada">Aprovadas</option><option value="recusada">Recusadas</option></select><span class="esp"></span></div>
+  <p class="sub" id="ap-info"></p>
+  <div class="tw"><table class="ctl"><thead><tr><th>Pedido em</th><th>Solicitante</th><th>O que foi pedido</th><th>Situação</th><th></th></tr></thead><tbody id="t-aprov"></tbody></table></div>
+</div>
+
+<!-- LIXEIRA -->
+<div class="view" id="v-lix">
+  <div class="tools"><span class="sub">Itens excluídos ficam aqui por 30 dias. Depois disso são apagados de vez, automaticamente.</span><span class="esp"></span><button type="button" class="b4 sm" id="lx-esv">Esvaziar lixeira</button></div>
+  <div class="tw"><table class="ctl"><thead><tr><th>Excluído em</th><th>Item</th><th>Excluído por</th><th>Apagado de vez em</th><th></th></tr></thead><tbody id="t-lix"></tbody></table></div>
 </div>
 
 <!-- HORÁRIOS E VAGAS -->
@@ -431,5 +480,6 @@
 <script src="/assets/common.js"></script>
 <script src="/assets/painel.js"></script>
 <script src="/assets/painel2.js"></script>
+<script src="/assets/painel3.js"></script>
 </body>
 </html>

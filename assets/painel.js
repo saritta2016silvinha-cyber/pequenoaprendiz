@@ -67,7 +67,7 @@ var VIEWS = [
 var SUBT = { painel: "Resumo da escola em tempo real", pre: "Pedidos de vaga recebidos pelo link público", autop: "Contratos preenchidos e assinados pelo próprio contratante", contratos: "Controle dos contratos, assinaturas e entregas",
   novo: "Preencha os dados do contrato", freq: "Chamada diária e relatório mensal (item 3.6)", hor: "Turmas, capacidade e lista de espera",
   pag: "Parcelas, baixas e lembretes", fin: "Previsto, recebido, inadimplência e previsão de caixa", usu: "Acessos e permissões", config: "Integrações e dados gerais", desp: "Saídas do caixa por categoria", aud: "Quem alterou o quê, quando e de qual aparelho" };
-function podeView(x) { var p = x[3]; if (!p) return true; if (p == "admin") return ME.full; if (p == "*vagas") return pode("vagas") || pode("contratos") || pode("frequencia"); return pode(p); }
+function podeView(x) { var p = x[3]; if (!p) return true; if (p == "super") return ME.papel == "superadmin"; if (p == "admin") return ME.full; if (p == "*vagas") return pode("vagas") || pode("contratos") || pode("frequencia"); return pode(p); }
 
 function montarMenu() {
   var g = "", h = "";
@@ -152,6 +152,7 @@ function mostrar(vw) {
   if (vw == "usu") carregarUsuarios();
   if (vw == "freq") carregarChamada();
   if (vw == "aud") carregarAuditoria();
+  if (window.aoMostrar) aoMostrar(vw);
   render(); window.scrollTo(0, 0);
 }
 document.addEventListener("click", function (e) {
@@ -208,7 +209,7 @@ async function publicarModelo() {
 q("#f-login").onsubmit = async function (e) {
   e.preventDefault();
   var r = await sb.auth.signInWithPassword({ email: q("#l-email").value.trim(), password: q("#l-senha").value });
-  if (r.error) return toast("E-mail ou senha incorretos.");
+  if (r.error) { try { sb.rpc("login_falhou", { p_email: q("#l-email").value.trim() }); } catch (e1) { } return toast("E-mail ou senha incorretos."); }
   if (await precisaMfa()) { tela("box-mfa"); setTimeout(function () { q("#m-cod").focus(); }, 100); return; }
   try { entrar(await api("me")); } catch (er) { erro(er); await sb.auth.signOut(); }
 };
@@ -566,7 +567,7 @@ q("#modal-box").addEventListener("click", async function (e) {
   var b = e.target.closest("button"); if (!b) return; var id = q("#modal-box").dataset.id, c = contrato(id);
   try {
     if (b.dataset.pago) return marcarPago(b.dataset.pago);
-    if (b.dataset.despagar) { if (!confirm("Desfazer este pagamento? A parcela volta a ficar pendente" + (CFG.asaas_key_ok ? " (também no Asaas, se foi baixa manual)" : "") + ".")) return; await api("parcela_desfazer", { id: b.dataset.despagar }, "caixa"); await recarregar(); return abrirDetalhe(id); }
+    if (b.dataset.despagar) { if (!confirm("Desfazer este pagamento? A parcela volta a ficar pendente" + (CFG.asaas_key_ok ? " (também no Asaas, se foi baixa manual)" : "") + "." + (ME.papel != "superadmin" ? " O pedido vai para aprovação do administrador do sistema." : ""))) return; var rd = await api("parcela_desfazer", { id: b.dataset.despagar }, "caixa"); if (rd.pendente) toast(rd.msg, 7000); await recarregar(); return abrirDetalhe(id); }
     if (b.dataset.comWa) return enviarComunicado(b.dataset.comWa, "whatsapp", c);
     if (b.dataset.comMail) return enviarComunicado(b.dataset.comMail, "email", c);
     var a = b.dataset.a; if (!a || !c) return;
@@ -624,7 +625,7 @@ q("#modal-box").addEventListener("click", async function (e) {
     if (a == "aditivo") return formAditivo(id);
     if (a == "rescisao") return formRescisao(id);
     if (a == "declaracao") return formDeclaracao(id);
-    if (a == "asaas-canc") { b.disabled = true; var rc = await api("asaas_cancelar", { contrato_id: id }, "docs"); await recarregar(); abrirDetalhe(id); return toast(rc.removidas + " cobrança(s) removida(s) do Asaas." + (rc.falhas.length ? " Não foi possível remover: parcela(s) " + rc.falhas.join(", ") + "." : "")); }
+    if (a == "asaas-canc") { b.disabled = true; var rc = await api("asaas_cancelar", { contrato_id: id }, "docs"); if (rc.pendente) { b.disabled = false; return toast(rc.msg, 7000); } await recarregar(); abrirDetalhe(id); return toast(rc.removidas + " cobrança(s) removida(s) do Asaas." + (rc.falhas.length ? " Não foi possível remover: parcela(s) " + rc.falhas.join(", ") + "." : "")); }
     if (a == "notificar") return formNotificacao(id);
   } catch (er) { b.disabled = false; erro(er); }
 });
@@ -1158,9 +1159,16 @@ q("#c-salvar").onclick = async function () {
   try {
     await api("cfg_set", { asaas_env: q("#c-asaas-env").value, asaas_key: q("#c-asaas-key").value, smtp_user: q("#c-smtp-user").value, smtp_pass: q("#c-smtp-pass").value.replace(/\s+/g, ""),
       smtp_nome: q("#c-smtp-nome").value, app_url: q("#c-app-url").value.replace(/\/$/, ""), contratada_nome: q("#c-ct-nome").value, contratada_cpf: q("#c-ct-cpf").value, otp_minutos: q("#c-otp").value, link_dias: q("#c-link").value });
-    var pr = await sb.from("config_publica").upsert([{ chave: "desc_irmao", valor: String(CC.num(q("#c-d-irmao").value) || 0) }, { chave: "desc_indicacao", valor: String(CC.num(q("#c-d-ind").value) || 0) }, { chave: "inatividade_min", valor: q("#c-inat").value }, { chave: "pix_chave", valor: q("#c-pix-chave").value.trim() }, { chave: "pix_nome", valor: pixSemAcento(q("#c-pix-nome").value, 25) }, { chave: "pix_cidade", valor: pixSemAcento(q("#c-pix-cid").value, 15) }]); if (pr.error) throw pr.error;
-    CFGP.desc_irmao = String(CC.num(q("#c-d-irmao").value) || 0); CFGP.desc_indicacao = String(CC.num(q("#c-d-ind").value) || 0); CFGP.inatividade_min = q("#c-inat").value; CFGP.pix_chave = q("#c-pix-chave").value.trim(); CFGP.pix_nome = pixSemAcento(q("#c-pix-nome").value, 25); CFGP.pix_cidade = pixSemAcento(q("#c-pix-cid").value, 15); armarInatividade();
-    q("#c-asaas-key").value = ""; q("#c-smtp-pass").value = ""; await carregarConfig(); window.APP_URL = CFG.app_url || location.origin; toast("Configurações salvas.");
+    var pix = { pix_chave: q("#c-pix-chave").value.trim(), pix_nome: pixSemAcento(q("#c-pix-nome").value, 25), pix_cidade: pixSemAcento(q("#c-pix-cid").value, 15) };
+    var mudouPix = Object.keys(pix).some(function (k) { return (CFGP[k] || "") != pix[k]; }), pedido = false;
+    var linhas = [{ chave: "desc_irmao", valor: String(CC.num(q("#c-d-irmao").value) || 0) }, { chave: "desc_indicacao", valor: String(CC.num(q("#c-d-ind").value) || 0) }, { chave: "inatividade_min", valor: q("#c-inat").value }];
+    if (mudouPix && ME.papel != "superadmin") {
+      var ap = await sb.from("aprovacoes").insert({ tipo: "pix", descricao: "Alterar dados do PIX para a chave " + pix.pix_chave + " (" + pix.pix_nome + ")", payload: pix, solicitado_por: ME.user_id, email: ME.email }); if (ap.error) throw ap.error; pedido = true;
+    } else if (mudouPix) Object.keys(pix).forEach(function (k) { linhas.push({ chave: k, valor: pix[k] }); });
+    var pr = await sb.from("config_publica").upsert(linhas); if (pr.error) throw pr.error;
+    CFGP.desc_irmao = String(CC.num(q("#c-d-irmao").value) || 0); CFGP.desc_indicacao = String(CC.num(q("#c-d-ind").value) || 0); CFGP.inatividade_min = q("#c-inat").value; if (mudouPix && !pedido) Object.keys(pix).forEach(function (k) { CFGP[k] = pix[k]; }); armarInatividade();
+    if (pedido) toast("A mudança do PIX foi enviada para aprovação do administrador do sistema. As demais configurações foram salvas.", 8000);
+    q("#c-asaas-key").value = ""; q("#c-smtp-pass").value = ""; await carregarConfig(); window.APP_URL = CFG.app_url || location.origin; if (!pedido) toast("Configurações salvas.");
   } catch (e) { erro(e); }
 };
 q("#c-smtp-teste").onclick = async function () { try { await api("smtp_teste", {}); toast("E-mail de teste enviado para o seu e-mail de login."); } catch (e) { erro(e); } };

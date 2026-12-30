@@ -4,6 +4,16 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 class Err extends Error { s: number; constructor(m: string, s = 400) { super(m); this.s = s; } }
 const enc = new TextEncoder();
+async function acessoOk(jwt: string) {
+  const r = await fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/is_membro", { method: "POST", headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, Authorization: "Bearer " + jwt, "Content-Type": "application/json" }, body: "{}" });
+  return r.ok && (await r.json()) === true;
+}
+async function pedirAprovacao(a: any, tipo: string, descricao: string, payload: unknown) {
+  const { error } = await db.from("aprovacoes").insert({ tipo, descricao, payload, solicitado_por: a.user_id, email: a.email });
+  if (error) throw new Err(error.message);
+  await db.from("alertas").insert({ tipo: "aprovacao", titulo: "Aprovação pendente: " + descricao, detalhe: { por: a.email, tipo } });
+  return { pendente: true, msg: "Pedido enviado para aprovação do administrador do sistema." };
+}
 async function sha256(s: string) { const h = await crypto.subtle.digest("SHA-256", enc.encode(s)); return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join(""); }
 const rand = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
@@ -16,6 +26,7 @@ async function membro(req: Request) {
   if (error || !data.user) throw new Err("Sessão expirada. Entre novamente.", 401);
   const { data: a } = await db.from("admins").select("*").eq("user_id", data.user.id).maybeSingle();
   if (!a || !a.ativo) throw new Err("Usuário sem acesso.", 403);
+  if (!(await acessoOk(jwt))) throw new Err("Acesso bloqueado agora (horário, sessão encerrada, sistema desligado ou verificação em duas etapas pendente).", 403);
   const fatores = (data.user.factors || []).filter((f: any) => f.status === "verified");
   if (fatores.length && aal(jwt) !== "aal2") throw new Err("Confirme a verificação em duas etapas para continuar.", 401);
   const full = a.papel === "superadmin" || a.papel === "admin";
@@ -54,6 +65,7 @@ Deno.serve(async (req) => {
       if (pai.status !== "assinado") throw new Err("O termo de rescisão é feito para contratos assinados. Para os demais, use o cancelamento simples.");
       const { data: abertos } = await db.from("contratos").select("id").eq("pai_id", pai.id).eq("tipo", "rescisao").in("status", ["enviado", "assinado"]);
       if (abertos?.length) throw new Err("Já existe um termo de rescisão para este contrato.");
+      if (a.papel !== "superadmin") return json(await pedirAprovacao(a, "rescisao", "Termo de rescisão do contrato nº " + pai.codigo + " (" + (pai.aluno || "") + ")", { ...b, fn: "docs" }));
       const documento = limpar(b.documento);
       if (documento.length < 300) throw new Err("Termo vazio.");
       const r = b.rescisao || {};
@@ -72,6 +84,7 @@ Deno.serve(async (req) => {
 
     if (b.acao === "asaas_cancelar") {
       if (!a.pode("financeiro")) throw new Err("Sem permissão.", 403);
+      if (a.papel !== "superadmin") { const { data: cc } = await db.from("contratos").select("codigo,aluno").eq("id", b.contrato_id).maybeSingle(); return json(await pedirAprovacao(a, "cancelar_cobrancas", "Cancelar no Asaas as cobranças do contrato nº " + (cc?.codigo || "?") + " (" + (cc?.aluno || "") + ")", { ...b, fn: "docs" })); }
       const { data: ps } = await db.from("parcelas").select("*").eq("contrato_id", b.contrato_id).eq("status", "cancelado").eq("obs", "cancelada_rescisao").not("asaas_payment_id", "is", null);
       const c = await cfg(["asaas_key", "asaas_env"]);
       if (!c.asaas_key) throw new Err("A chave do Asaas não está configurada.");

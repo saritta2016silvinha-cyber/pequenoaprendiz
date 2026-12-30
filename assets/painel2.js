@@ -145,6 +145,7 @@ function formRescisao(id) {
     try {
       var html = termoRescisaoHTML(c, prot, mod, r, q("#rs-mot").value, q("#rs-obs").value.trim(), +q("#rs-pct").value || 0);
       var res = await api("rescisao_criar", { id: id, documento: html, rescisao: { protocolo: prot, modalidade: mod, saldo: r.saldo, devido: r.devido, pago: r.pago, multa: r.multa, proporcional: r.prop, semanas: r.semanas, motivo: q("#rs-obs").value.trim() } }, "docs");
+      if (res.pendente) { fecharModal(); return toast(res.msg + " O termo será gerado assim que for aprovado.", 8000); }
       await recarregar(); abrirDetalhe(res.id); toast("Termo de rescisão gerado. Envie o link para assinatura ou registre a assinatura presencial.");
     } catch (e) { b.disabled = false; erro(e); }
   };
@@ -331,12 +332,14 @@ function formCargo(cg) {
   var n = cg.id ? USU.filter(function (u) { return u.cargo_id == cg.id; }).length : 0;
   abrirModal("<h3>" + (cg.id ? "Editar cargo" : "Novo cargo") + "</h3><div class='g'><div><label>Nome do cargo</label><input id='cg-nome' maxlength='60' value='" + esc(cg.nome) + "' placeholder='ex.: Coordenação pedagógica'></div><div><label>Descrição (opcional)</label><input id='cg-desc' maxlength='120' value='" + esc(cg.descricao || "") + "'></div></div>" +
     "<div style='margin-top:12px'><label>Permissões do cargo</label><div class='perms' id='cg-perms'>" + PERMS.map(function (p) { return "<label><input type='checkbox' value='" + p[0] + "'" + ((cg.permissoes || {})[p[0]] ? " checked" : "") + "><span><b>" + p[1] + "</b><span class='mini'>" + p[2] + "</span></span></label>"; }).join("") + "</div></div>" +
+    horarioCargoHTML(cg.horario) +
     (n ? "<p class='sub' style='margin-top:10px'>" + n + " usuário(s) com este cargo terão as permissões atualizadas ao salvar.</p>" : "") +
     "<div class='acoes'><button class='b3' data-fechar>Cancelar</button>" + (cg.id ? "<button class='b4' id='cg-del'>Excluir</button>" : "") + "<button class='b1' id='cg-ok'>Salvar cargo</button></div>", true);
   q("#cg-perms").addEventListener("change", function (e) { if (e.target.value == "financeiro" && e.target.checked) q("#cg-perms input[value=contratos]").checked = true; });
   q("#cg-ok").onclick = async function () {
     var perms = {}; qa("#cg-perms input").forEach(function (i) { if (i.checked) perms[i.value] = true; });
-    var rec = { nome: q("#cg-nome").value.trim(), descricao: q("#cg-desc").value.trim(), permissoes: perms };
+    var rec = { nome: q("#cg-nome").value.trim(), descricao: q("#cg-desc").value.trim(), permissoes: perms, horario: lerHorarioCargo() };
+    if (rec.horario && rec.horario.ativo && (!rec.horario.dias.length || !rec.horario.ini || !rec.horario.fim || rec.horario.ini >= rec.horario.fim)) return toast("Confira os dias e o horário de acesso do cargo.");
     if (!rec.nome) return toast("Informe o nome do cargo.");
     var r = cg.id ? await sb.from("cargos").update(rec).eq("id", cg.id) : await sb.from("cargos").insert(rec);
     if (r.error) return erro(r.error.code == "23505" ? new Error("Já existe um cargo com esse nome.") : r.error);
@@ -367,4 +370,4 @@ var _entrar0 = entrar;
 entrar = async function (me) { await _entrar0(me); if (ME) faixaSistema(); };
 
 novoContrato();
-iniciar();
+
