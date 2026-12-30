@@ -298,4 +298,27 @@ function formDep(d) {
   };
   if (d.id) q("#dp-del").onclick = async function () { if (!confirm("Excluir este depoimento?")) return; var r = await sb.from("depoimentos").delete().eq("id", d.id); if (r.error) return erro(r.error); fecharModal(); carregarSite(); };
 }
+// ===================== vagas encerradas (pré-matrículas) =====================
+function renderVagas() {
+  var enc = CFGP.vagas_encerradas == "1";
+  q("#vg-st").innerHTML = enc ? "<span class='st venc'>Vagas encerradas</span>" : "<span class='st ok'>Vagas abertas</span>";
+  q("#vg-msg").value = CFGP.vagas_msg || "";
+  q("#vg-tog").textContent = enc ? "Reabrir vagas" : "Encerrar vagas"; q("#vg-tog").className = enc ? "b1" : "b4";
+  var adm = !!(ME && ME.full); q("#vg-tog").hidden = !adm; q("#vg-salvar").hidden = !adm; q("#vg-msg").disabled = !adm;
+}
+var _aoMostrar5 = window.aoMostrar;
+window.aoMostrar = function (vw) { if (_aoMostrar5) _aoMostrar5(vw); if (vw == "pre") renderVagas(); };
+async function salvarVagas(enc) {
+  var rows = [{ chave: "vagas_msg", valor: q("#vg-msg").value.trim() || "As vagas estão encerradas no momento." }];
+  if (enc != null) rows.push({ chave: "vagas_encerradas", valor: enc ? "1" : "0" });
+  var r = await sb.from("config_publica").upsert(rows); if (r.error) return erro(r.error);
+  rows.forEach(function (x) { CFGP[x.chave] = x.valor; }); renderVagas();
+  toast(enc == null ? "Mensagem salva." : enc ? "Vagas encerradas. O site e o link de pré-matrícula não aceitam novos pedidos." : "Vagas reabertas. Os pedidos voltam a ser aceitos.", 6000);
+}
+q("#vg-tog").onclick = function () {
+  var enc = CFGP.vagas_encerradas != "1";
+  if (enc && !confirm("Encerrar as vagas? O site e o link de pré-matrícula vão parar de aceitar novos pedidos.")) return;
+  salvarVagas(enc);
+};
+q("#vg-salvar").onclick = function () { salvarVagas(null); };
 iniciar();

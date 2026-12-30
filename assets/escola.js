@@ -12,6 +12,12 @@
     q("#es-nome").textContent = C.titulo; q("#es-slogan").textContent = C.slogan;
     var tel = String(C.whatsapp || "").replace(/\D/g, ""); if (tel.length <= 11) tel = "55" + tel;
     q("#es-wa2").href = q("#es-wa").href = "https://wa.me/" + tel + "?text=" + encodeURIComponent("Olá! Vi o site e gostaria de saber mais sobre o reforço escolar.");
+    if (D.vagas && D.vagas.encerradas) {
+      document.querySelectorAll("[data-mat]").forEach(function (x) { x.removeAttribute("href"); x.classList.add("off"); x.textContent = "Vagas encerradas"; });
+      var fm = q(".es-flut-mat"); if (fm) fm.style.display = "none";
+      var av = document.createElement("div"); av.className = "es-ind"; av.style.background = "#fff4d6"; av.innerHTML = "<b>Vagas encerradas.</b> " + esc(D.vagas.mensagem || ""); q(".es-hero-tx").insertBefore(av, q(".es-hero-tx").firstChild);
+      var fin = q(".es-final"); if (fin) { fin.querySelector("h2").textContent = "Vagas encerradas no momento"; fin.querySelector(".es-txt").textContent = D.vagas.mensagem || ""; }
+    }
     if (D.indicador) { var b = q("#es-ind"); b.hidden = false; b.innerHTML = "🎁 <b>" + esc(D.indicador) + "</b> indicou o Espaço Pequeno Aprendiz para você" + (Number(D.desc_indicacao) > 0 ? ": ganhe <b>" + esc(D.desc_indicacao) + "% de desconto</b> na matrícula." : "."); }
     q("#es-sobre").textContent = C.sobre || "";
     q("#es-difs").innerHTML = linhas(C.diferenciais).map(function (d) { return "<div>" + esc(d) + "</div>"; }).join("");
@@ -19,7 +25,7 @@
     if (C.mostrar_vagas == "1" && (D.turmas || []).length) {
       q("#turmas").hidden = false;
       q("#es-turmas").innerHTML = D.turmas.map(function (t) {
-        var cls = t.vagas <= 0 ? "lot" : t.vagas <= 2 ? "poucas" : "ok", txt = t.vagas <= 0 ? "Lotada · lista de espera" : t.vagas == 1 ? "Última vaga" : t.vagas + " vagas";
+        var cls = (D.vagas && D.vagas.encerradas) || t.vagas <= 0 ? "lot" : t.vagas <= 2 ? "poucas" : "ok", txt = D.vagas && D.vagas.encerradas ? "Vagas encerradas" : t.vagas <= 0 ? "Lotada · lista de espera" : t.vagas == 1 ? "Última vaga" : t.vagas + " vagas";
         return "<div class='es-turma'><b>" + esc(t.nome) + "</b><span>" + esc([t.dias, t.hora_ini && t.hora_fim ? t.hora_ini + " às " + t.hora_fim : ""].filter(Boolean).join(" · ")) + "</span><br><span class='es-vg " + cls + "'>" + txt + "</span></div>";
       }).join("");
     } else q("#nav-turmas").style.display = "none";

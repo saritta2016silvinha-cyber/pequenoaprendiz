@@ -46,6 +46,7 @@
   f.addEventListener("input", resumo); f.addEventListener("change", resumo);
 
   async function carregar() {
+    if (!T && window.sb) { try { var vg = (await sb.rpc("vagas_status")).data || {}; if (vg.encerradas) { q("#carregando").hidden = true; q("#falha").hidden = false; q("#falha").querySelector("h2").textContent = "Vagas encerradas"; q("#falha-txt").textContent = vg.mensagem || "As vagas estão encerradas no momento."; return; } } catch (e1) { } }
     try { INFO = await api("matricula_info", { t: T }); } catch (e) { return falha(e.message); }
     q("#carregando").hidden = true; q("#conteudo").hidden = false;
     var hs = INFO.horarios || [], hsel = q("#horario_id"), cv = INFO.convite;

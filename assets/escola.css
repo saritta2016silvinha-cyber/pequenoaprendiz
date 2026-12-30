@@ -91,3 +91,6 @@ section.es-hero{border-radius:0;margin:0;border:0;box-shadow:none}
 body.rolou .es-flut-mat{opacity:1;transform:none;pointer-events:auto}
 @media (max-width:760px){.es-hero-vis{flex:0 0 auto;height:auto}.es-blob{display:none}.es-hero h1{font-size:27px}.es-chips{justify-content:center}.es-flut{right:12px;bottom:12px}}
 @media (max-width:760px){.es-pacotes{grid-template-columns:1fr 1fr}.es-pacotes strong{font-size:20px}}
+
+.es-cta.off{background:#e6e1ee;color:#6b6380!important;box-shadow:none;cursor:default}
+.es-cta.off:hover{transform:none;box-shadow:none}
