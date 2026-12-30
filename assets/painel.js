@@ -40,7 +40,7 @@ var IC = {
 function ic(n) { return "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='" + IC[n] + "'/></svg>"; }
 
 // ===================== estado e permissões =====================
-var CFGP = {}, BODY = MODELO.body, BODY_VER = MODELO.versao, ME = null, CFG = {}, VIEW = "painel", EDIT = null;
+var SIS = { ativo: true }, CARGOS = [], CFGP = {}, BODY = MODELO.body, BODY_VER = MODELO.versao, ME = null, CFG = {}, VIEW = "painel", EDIT = null;
 var DB = { contratos: [], ass: [], parcelas: [], horarios: [], ocup: {}, pre: [], conv: [], alunos: [] };
 var NOME_PAPEL = { superadmin: "Administrador do sistema", admin: "Administrador", professor: "Professor(a)" };
 var PERMS = [["contratos", "Contratos e matrículas", "Ver, criar e enviar contratos, termos aditivos e links de matrícula"],
@@ -184,6 +184,7 @@ async function iniciar() {
 }
 async function entrar(me) {
   ME = me;
+  try { var st = (await sb.rpc("sistema_status")).data || {}; SIS = st; if (st.ativo === false && me.papel != "superadmin") { await sb.auth.signOut(); q("#v-login").hidden = true; q("#app").hidden = true; q("#bloq-msg").textContent = st.mensagem || "O acesso está suspenso pelo administrador do sistema."; q("#v-bloq").hidden = false; return; } } catch (e) { }
   if (me.trocar_senha) return tela("box-senha");
   q("#v-login").hidden = true; q("#app").hidden = false;
   q("#u-nome").textContent = me.nome || me.email; q("#u-papel").textContent = NOME_PAPEL[me.papel] || me.papel;
@@ -1050,10 +1051,13 @@ function formHorario(h) {
 var USU = [];
 async function carregarUsuarios() {
   try { USU = (await api("usuarios_listar")).usuarios; } catch (e) { return erro(e); }
+  var ad = await sb.from("admins").select("user_id,cargo_id"); var mapa = {}; (ad.data || []).forEach(function (x) { mapa[x.user_id] = x.cargo_id; }); USU.forEach(function (u) { u.cargo_id = mapa[u.user_id] || null; });
+  CARGOS = (await sb.from("cargos").select("*").order("nome")).data || []; renderCargos();
   q("#t-usu").innerHTML = USU.map(function (u) {
     var full = u.papel != "professor", ps = full ? "Tudo" : PERMS.filter(function (p) { return (u.permissoes || {})[p[0]]; }).map(function (p) { return p[1]; }).join(", ") || "Somente o painel";
     var pode2 = !(u.papel == "superadmin" && ME.papel != "superadmin");
-    return "<tr><td><b>" + esc(u.nome || "(sem nome)") + "</b>" + (u.user_id == ME.user_id ? " <span class='st ass'>você</span>" : "") + "<span class='mini'>" + esc(u.email) + "</span></td><td><span class='st " + (u.papel == "superadmin" ? "venc" : u.papel == "admin" ? "ass" : "az") + "'>" + NOME_PAPEL[u.papel] + "</span></td><td style='font-size:13px'>" + esc(ps) + "</td>" +
+    var cg = CARGOS.filter(function (x) { return x.id == u.cargo_id; })[0];
+    return "<tr><td><b>" + esc(u.nome || "(sem nome)") + "</b>" + (u.user_id == ME.user_id ? " <span class='st ass'>você</span>" : "") + "<span class='mini'>" + esc(u.email) + "</span></td><td><span class='st " + (u.papel == "superadmin" ? "venc" : u.papel == "admin" ? "ass" : "az") + "'>" + (u.papel == "professor" ? (cg ? esc(cg.nome) : "Personalizado") : NOME_PAPEL[u.papel]) + "</span></td><td style='font-size:13px'>" + esc(ps) + "</td>" +
       "<td>" + (u.ativo ? "<span class='ok-txt'>Ativo</span>" : "<span class='erro-txt'>Desativado</span>") + (u.trocar_senha ? "<span class='mini'>aguardando troca de senha</span>" : "") + "</td><td>" + (pode2 ? "<button class='b3 sm' data-ued='" + u.user_id + "'>Editar</button>" : "") + "</td></tr>";
   }).join("");
 }
@@ -1061,14 +1065,17 @@ q("#usu-novo").onclick = function () { formUsuario(null); };
 q("#t-usu").addEventListener("click", function (e) { var b = e.target.closest("[data-ued]"); if (b) formUsuario(USU.filter(function (u) { return u.user_id == b.dataset.ued; })[0]); });
 function formUsuario(u) {
   var novo = !u; u = u || { nome: "", email: "", papel: "professor", permissoes: { frequencia: true }, ativo: true };
-  var opPapel = (ME.papel == "superadmin" ? ["superadmin", "admin", "professor"] : ["admin", "professor"]).map(function (p) { return "<option value='" + p + "'" + (u.papel == p ? " selected" : "") + ">" + NOME_PAPEL[p] + "</option>"; }).join("");
+  var opPapel = (ME.papel == "superadmin" ? ["superadmin", "admin"] : ["admin"]).map(function (p) { return "<option value='" + p + "'" + (u.papel == p ? " selected" : "") + ">" + NOME_PAPEL[p] + "</option>"; }).join("") +
+    (CARGOS.length ? "<optgroup label='Cargos'>" + CARGOS.map(function (cg) { return "<option value='cargo:" + cg.id + "'" + (u.papel == "professor" && u.cargo_id == cg.id ? " selected" : "") + ">" + esc(cg.nome) + "</option>"; }).join("") + "</optgroup>" : "") +
+    "<option value='professor'" + (u.papel == "professor" && !u.cargo_id ? " selected" : "") + ">Personalizado (escolher permissões)</option>";
+  if (novo && CARGOS.length) opPapel = opPapel.replace("value='cargo:" + CARGOS[0].id + "'", "value='cargo:" + CARGOS[0].id + "' selected");
   abrirModal("<h3>" + (novo ? "Novo usuário" : "Editar usuário") + "</h3><div class='g'><div><label>Nome</label><input id='uf-nome' value='" + esc(u.nome || "") + "'></div><div><label>E-mail</label><input id='uf-email' type='email' value='" + esc(u.email) + "'" + (novo ? "" : " disabled") + "></div>" +
     "<div><label>Perfil</label><select id='uf-papel'>" + opPapel + "</select></div><div><label>" + (novo ? "Senha provisória (mín. 8)" : "Nova senha provisória (opcional)") + "</label><input id='uf-senha' type='text' autocomplete='off' value='" + (novo ? senhaAleatoria() : "") + "'></div></div>" +
     "<div id='uf-perms' style='margin-top:12px'><label>O que o(a) professor(a) pode ver e fazer</label><div class='perms'>" + PERMS.map(function (p) { return "<label><input type='checkbox' value='" + p[0] + "'" + ((u.permissoes || {})[p[0]] ? " checked" : "") + "><span><b>" + p[1] + "</b><span class='mini'>" + p[2] + "</span></span></label>"; }).join("") + "</div></div>" +
     (novo ? "" : "<div class='chk' style='margin-top:12px'><label><input type='checkbox' id='uf-ativo'" + (u.ativo ? " checked" : "") + ">Usuário ativo (pode entrar no sistema)</label></div>") +
     "<p class='sub' style='margin-top:10px'>Com senha provisória, o usuário é obrigado a criar a própria senha no primeiro acesso. Envie a senha por um canal reservado.</p>" +
     "<div class='acoes'><button class='b3' data-fechar>Cancelar</button><button class='b1' id='uf-ok'>Salvar</button></div>", true);
-  function vis() { q("#uf-perms").hidden = q("#uf-papel").value != "professor"; }
+  function vis() { var pv = q("#uf-papel").value; q("#uf-perms").hidden = pv != "professor"; }
   q("#uf-papel").onchange = vis; vis();
   q("#uf-perms").addEventListener("change", function (e) { if (e.target.value == "financeiro" && e.target.checked) q("#uf-perms input[value=contratos]").checked = true; });
   q("#uf-ok").onclick = async function () {
@@ -1076,7 +1083,13 @@ function formUsuario(u) {
     var senha = q("#uf-senha").value.trim();
     try {
       this.disabled = true;
-      await api("usuario_salvar", { user_id: novo ? null : u.user_id, nome: q("#uf-nome").value.trim(), email: q("#uf-email").value.trim(), papel: q("#uf-papel").value, permissoes: perms, senha: senha || undefined, ativo: novo ? true : q("#uf-ativo").checked });
+      var pv = q("#uf-papel").value, cargoId = pv.indexOf("cargo:") == 0 ? pv.slice(6) : null;
+      if (cargoId) { var cgx = CARGOS.filter(function (x) { return x.id == cargoId; })[0]; perms = Object.assign({}, cgx.permissoes); pv = "professor"; }
+      await api("usuario_salvar", { user_id: novo ? null : u.user_id, nome: q("#uf-nome").value.trim(), email: q("#uf-email").value.trim(), papel: pv, permissoes: perms, senha: senha || undefined, ativo: novo ? true : q("#uf-ativo").checked });
+      if (pv == "professor") {
+        var uid = u.user_id; if (novo) { var lst = (await api("usuarios_listar")).usuarios; var achou = lst.filter(function (x) { return (x.email || "").toLowerCase() == q("#uf-email").value.trim().toLowerCase(); })[0]; uid = achou && achou.user_id; }
+        if (uid) { var rc = await sb.rpc("definir_cargo", { p_user: uid, p_cargo: cargoId }); if (rc.error) throw rc.error; }
+      }
       fecharModal(); toast(novo ? "Usuário criado. Informe o e-mail e a senha provisória a ele(a)." : "Usuário atualizado."); carregarUsuarios();
     } catch (e) { this.disabled = false; erro(e); }
   };
@@ -1085,6 +1098,8 @@ function senhaAleatoria() { var c = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUV
 
 // ===================== configurações =====================
 async function carregarConfig() {
+  var ss = q("#sec-sistema"); ss.hidden = ME.papel != "superadmin";
+  if (ME.papel == "superadmin") { try { SIS = (await sb.rpc("sistema_status")).data || SIS; } catch (e) { } q("#ss-msg").value = SIS.mensagem || ""; q("#ss-st").innerHTML = SIS.ativo === false ? "<span class='st venc'>Desativado</span>" : "<span class='st ok'>Ativo</span>"; q("#ss-off").hidden = SIS.ativo === false; q("#ss-on").hidden = SIS.ativo !== false; }
   try {
     var c = CFG = await api("cfg_get");
     q("#c-asaas-env").value = c.asaas_env; q("#c-asaas-ok").innerHTML = c.asaas_key_ok ? "<span class='ok-txt'>(configurada)</span>" : "<span class='erro-txt'>(não configurada)</span>";

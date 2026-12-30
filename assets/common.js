@@ -177,3 +177,18 @@ function ligarEmergencia(form) {
   ["input", "change"].forEach(function (ev) { form.addEventListener(ev, function (e) { if (cb.checked && /^c1_(nome|tel|vinc|vinc_outro)$/.test(e.target.name || "")) setTimeout(aplicar, 0); }); });
   form._emerg = aplicar;
 }
+
+// Páginas públicas: respeita o estado do sistema definido pelo administrador do sistema
+function sistemaStatus() {
+  return fetch(SB_URL + "/rest/v1/rpc/sistema_status", { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json" }, body: "{}" })
+    .then(function (r) { return r.ok ? r.json() : { ativo: true }; }).catch(function () { return { ativo: true }; });
+}
+function bloquearSeInativo() {
+  if (document.body.classList.contains("publico") === false) return;
+  sistemaStatus().then(function (st) {
+    if (st && st.ativo === false) {
+      var m = document.querySelector("main"); if (m) m.innerHTML = "<section style='text-align:center;padding:40px 20px'><h2 style='justify-content:center'>Sistema temporariamente indisponível</h2><p class='sub' style='font-size:14px'>" + esc(st.mensagem || "Tente novamente mais tarde.") + "</p><p class='sub'>Espaço Pequeno Aprendiz · WhatsApp (87) 98183-8377</p></section>";
+    }
+  });
+}
+document.addEventListener("DOMContentLoaded", bloquearSeInativo);

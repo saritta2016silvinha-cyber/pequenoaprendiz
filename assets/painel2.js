@@ -306,5 +306,55 @@ q("#au-csv").onclick = function () {
   baixar("Auditoria_" + hojeISO() + ".csv", "\ufeff" + lin.map(function (l) { return l.map(function (v2) { v2 = String(v2); return /[;"\n]/.test(v2) ? '"' + v2.replace(/"/g, '""') + '"' : v2; }).join(";"); }).join("\r\n"), "text/csv;charset=utf-8");
 };
 
+// ===================== cargos =====================
+function renderCargos() {
+  var nomes = {}; PERMS.forEach(function (p) { nomes[p[0]] = p[1]; });
+  q("#t-cargos").innerHTML = CARGOS.length ? CARGOS.map(function (cg) {
+    var n = USU.filter(function (u) { return u.cargo_id == cg.id; }).length, ps = Object.keys(cg.permissoes || {}).filter(function (k) { return cg.permissoes[k]; }).map(function (k) { return nomes[k] || k; });
+    return "<tr><td><b>" + esc(cg.nome) + "</b><span class='mini'>" + esc(cg.descricao || "") + "</span></td><td style='font-size:13px'>" + esc(ps.join(", ") || "Somente o painel") + "</td><td class='c'>" + n + "</td><td><button class='b3 sm' data-cged='" + cg.id + "'>Editar</button></td></tr>";
+  }).join("") : "<tr><td colspan='4' class='vazio'>Nenhum cargo criado.</td></tr>";
+}
+q("#cg-novo").onclick = function () { formCargo(null); };
+q("#t-cargos").addEventListener("click", function (e) { var b = e.target.closest("[data-cged]"); if (b) formCargo(CARGOS.filter(function (x) { return x.id == b.dataset.cged; })[0]); });
+function formCargo(cg) {
+  cg = cg || { nome: "", descricao: "", permissoes: {} };
+  var n = cg.id ? USU.filter(function (u) { return u.cargo_id == cg.id; }).length : 0;
+  abrirModal("<h3>" + (cg.id ? "Editar cargo" : "Novo cargo") + "</h3><div class='g'><div><label>Nome do cargo</label><input id='cg-nome' maxlength='60' value='" + esc(cg.nome) + "' placeholder='ex.: Coordenação pedagógica'></div><div><label>Descrição (opcional)</label><input id='cg-desc' maxlength='120' value='" + esc(cg.descricao || "") + "'></div></div>" +
+    "<div style='margin-top:12px'><label>Permissões do cargo</label><div class='perms' id='cg-perms'>" + PERMS.map(function (p) { return "<label><input type='checkbox' value='" + p[0] + "'" + ((cg.permissoes || {})[p[0]] ? " checked" : "") + "><span><b>" + p[1] + "</b><span class='mini'>" + p[2] + "</span></span></label>"; }).join("") + "</div></div>" +
+    (n ? "<p class='sub' style='margin-top:10px'>" + n + " usuário(s) com este cargo terão as permissões atualizadas ao salvar.</p>" : "") +
+    "<div class='acoes'><button class='b3' data-fechar>Cancelar</button>" + (cg.id ? "<button class='b4' id='cg-del'>Excluir</button>" : "") + "<button class='b1' id='cg-ok'>Salvar cargo</button></div>", true);
+  q("#cg-perms").addEventListener("change", function (e) { if (e.target.value == "financeiro" && e.target.checked) q("#cg-perms input[value=contratos]").checked = true; });
+  q("#cg-ok").onclick = async function () {
+    var perms = {}; qa("#cg-perms input").forEach(function (i) { if (i.checked) perms[i.value] = true; });
+    var rec = { nome: q("#cg-nome").value.trim(), descricao: q("#cg-desc").value.trim(), permissoes: perms };
+    if (!rec.nome) return toast("Informe o nome do cargo.");
+    var r = cg.id ? await sb.from("cargos").update(rec).eq("id", cg.id) : await sb.from("cargos").insert(rec);
+    if (r.error) return erro(r.error.code == "23505" ? new Error("Já existe um cargo com esse nome.") : r.error);
+    fecharModal(); toast("Cargo salvo."); carregarUsuarios();
+  };
+  if (cg.id) q("#cg-del").onclick = async function () {
+    if (!confirm("Excluir o cargo \"" + cg.nome + "\"?" + (n ? " Os " + n + " usuário(s) com este cargo mantêm as permissões atuais, como perfil personalizado." : ""))) return;
+    var r = await sb.from("cargos").delete().eq("id", cg.id); if (r.error) return erro(r.error); fecharModal(); carregarUsuarios();
+  };
+}
+
+// ===================== estado do sistema (administrador do sistema) =====================
+async function definirSistema(ativo) {
+  var msg = q("#ss-msg").value.trim();
+  if (!ativo && !confirm("Desativar o sistema? Todos os outros usuários perdem o acesso na hora e as páginas públicas ficam indisponíveis, até você ativar de novo.")) return;
+  var r = await sb.rpc("definir_sistema", { p_ativo: ativo, p_msg: msg || null }); if (r.error) return erro(r.error);
+  SIS = r.data || { ativo: ativo }; carregarConfig(); faixaSistema(); toast(ativo ? "Sistema ativado. Os usuários voltam a ter acesso." : "Sistema desativado.");
+}
+q("#ss-off").onclick = function () { definirSistema(false); };
+q("#ss-on").onclick = function () { definirSistema(true); };
+function faixaSistema() {
+  var f = q("#faixa-sis");
+  if (!f) { f = document.createElement("div"); f.id = "faixa-sis"; f.className = "aviso"; f.style.cssText = "margin:0;border-radius:0;text-align:center"; q(".conteudo").insertBefore(f, q(".conteudo").firstChild); }
+  f.hidden = !(ME && ME.papel == "superadmin" && SIS.ativo === false);
+  f.innerHTML = "<b>Sistema desativado.</b> Só você tem acesso. <a href='#' onclick='mostrar(\"config\");return false'>Reativar em Configurações</a>";
+}
+var _entrar0 = entrar;
+entrar = async function (me) { await _entrar0(me); if (ME) faixaSistema(); };
+
 novoContrato();
 iniciar();

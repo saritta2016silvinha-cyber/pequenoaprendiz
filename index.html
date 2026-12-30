@@ -11,6 +11,7 @@
 <body>
 
 <!-- LOGIN -->
+<div id="v-bloq" class="login-wrap" hidden><div class="login-card" style="grid-template-columns:1fr;max-width:520px"><section class="login-form" style="text-align:center"><img src="/assets/logo-t.png" alt="" style="width:120px;margin:0 auto 14px"><h2>Sistema temporariamente desativado</h2><p class="sub" id="bloq-msg"></p><button class="b3" type="button" onclick="location.reload()">Tentar novamente</button></section></div></div>
 <div id="v-login" class="login-wrap" hidden>
   <div class="login-card">
     <aside class="login-marca">
@@ -342,11 +343,19 @@
 <div class="view" id="v-usu">
   <div class="tools"><span class="esp"></span><button type="button" class="b1 sm" id="usu-novo">+ Novo usuário</button></div>
   <div class="tw"><table class="ctl"><thead><tr><th>Nome / e-mail</th><th>Perfil</th><th>Pode acessar</th><th>Situação</th><th></th></tr></thead><tbody id="t-usu"></tbody></table></div>
-  <section style="margin-top:16px"><h2>Perfis</h2><p class="sub" style="margin:0"><b>Administrador do sistema</b>: acesso total, inclusive a outros administradores. <b>Administrador</b>: acesso total à escola. <b>Professor(a)</b>: vê somente as áreas marcadas pelo administrador.</p></section>
+  <section style="margin-top:16px"><h2>Cargos e permissões<span class="dir"><button type="button" class="b1 sm" id="cg-novo">+ Novo cargo</button></span></h2>
+    <p class="sub">Cada cargo define as áreas que o usuário pode ver e usar. Ao alterar as permissões de um cargo, todos os usuários com aquele cargo são atualizados.</p>
+    <div class="tw" style="box-shadow:none"><table class="ctl"><thead><tr><th>Cargo</th><th>Permissões</th><th class="c">Usuários</th><th></th></tr></thead><tbody id="t-cargos"></tbody></table></div>
+    <p class="sub" style="margin:12px 0 0"><b>Administrador do sistema</b>: acesso total, controla os administradores e decide se o sistema fica ativo. <b>Administrador</b>: acesso total à escola. <b>Cargos</b>: acesso somente às áreas marcadas.</p></section>
 </div>
 
 <!-- CONFIGURAÇÕES -->
 <div class="view" id="v-config">
+  <section id="sec-sistema" hidden><h2>Estado do sistema<span class="dir" id="ss-st"></span></h2>
+    <p class="sub">Somente o administrador do sistema vê esta opção. Com o sistema desativado, nenhum outro usuário entra no painel e as páginas públicas (assinatura, matrícula e documentos) mostram a mensagem abaixo.</p>
+    <div class="g"><div class="full"><label>Mensagem exibida enquanto o sistema estiver desativado</label><input id="ss-msg" maxlength="200" placeholder="ex.: Sistema em manutenção. Volte mais tarde ou fale com a escola."></div></div>
+    <div class="acoes"><button type="button" class="b4" id="ss-off">Desativar o sistema</button><button type="button" class="b2" id="ss-on">Ativar o sistema</button></div>
+  </section>
   <section><h2>Asaas (cobranças)</h2>
     <div class="g">
       <div><label>Ambiente</label><select id="c-asaas-env"><option value="sandbox">Sandbox (testes)</option><option value="producao">Produção (cobranças reais)</option></select></div>
