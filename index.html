@@ -9,69 +9,100 @@
 <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
-<header class="top">
-  <img src="/assets/logo.png" alt="Pequeno Aprendiz">
-  <div><h1>Contratos 2027 · Espaço Pequeno Aprendiz</h1><p id="quem">Acesso restrito</p></div>
-  <nav class="tabs" id="nav" style="display:none">
-    <button type="button" data-view="painel" class="on">Painel</button>
-    <button type="button" data-view="contratos">Contratos</button>
-    <button type="button" data-view="novo">Novo contrato</button>
-    <button type="button" data-view="pagamentos">Pagamentos</button>
-    <button type="button" data-view="config">Configurações</button>
-    <button type="button" id="sair" class="b3">Sair</button>
-  </nav>
-</header>
 
 <!-- LOGIN -->
-<main id="v-login">
-  <section class="login" id="box-login">
-    <h2>Entrar</h2>
-    <form id="f-login">
-      <div style="margin-bottom:10px"><label>E-mail</label><input type="email" id="l-email" required autocomplete="username"></div>
-      <div style="margin-bottom:14px"><label>Senha</label><input type="password" id="l-senha" required autocomplete="current-password"></div>
-      <button class="b1" type="submit" style="width:100%">Entrar</button>
-    </form>
-  </section>
-  <section class="login" id="box-primeiro" style="display:none">
-    <h2>Primeiro acesso</h2>
-    <p class="sub">Crie o usuário administrador. Esta tela só aparece uma vez.</p>
-    <form id="f-primeiro">
-      <div style="margin-bottom:10px"><label>Nome</label><input id="p-nome" required></div>
-      <div style="margin-bottom:10px"><label>E-mail</label><input type="email" id="p-email" required></div>
-      <div style="margin-bottom:14px"><label>Senha (mínimo 8 caracteres)</label><input type="password" id="p-senha" minlength="8" required autocomplete="new-password"></div>
-      <button class="b1" type="submit" style="width:100%">Criar acesso</button>
-    </form>
-  </section>
-</main>
+<div id="v-login" class="login-wrap" hidden>
+  <div class="login">
+    <div class="logo"><img src="/assets/logo.png" alt=""><div><b>Espaço Pequeno Aprendiz</b><span>Sistema de gestão · Contratos 2027</span></div></div>
+    <div id="box-login">
+      <h2>Entrar</h2>
+      <form id="f-login">
+        <div style="margin-bottom:10px"><label>E-mail</label><input type="email" id="l-email" required autocomplete="username"></div>
+        <div style="margin-bottom:16px"><label>Senha</label><input type="password" id="l-senha" required autocomplete="current-password"></div>
+        <button class="b1" type="submit" style="width:100%">Entrar</button>
+      </form>
+    </div>
+    <div id="box-primeiro" hidden>
+      <h2>Primeiro acesso</h2>
+      <p class="sub">Crie o usuário administrador. Esta tela só aparece uma vez.</p>
+      <form id="f-primeiro">
+        <div style="margin-bottom:10px"><label>Nome</label><input id="p-nome" required></div>
+        <div style="margin-bottom:10px"><label>E-mail</label><input type="email" id="p-email" required></div>
+        <div style="margin-bottom:14px"><label>Senha (mínimo 8 caracteres)</label><input type="password" id="p-senha" minlength="8" required autocomplete="new-password"></div>
+        <button class="b1" type="submit" style="width:100%">Criar acesso</button>
+      </form>
+    </div>
+    <div id="box-senha" hidden>
+      <h2>Crie sua senha</h2>
+      <p class="sub">Por segurança, troque a senha provisória antes de continuar.</p>
+      <form id="f-senha">
+        <div style="margin-bottom:10px"><label>Nova senha (mínimo 8 caracteres)</label><input type="password" id="s-nova" minlength="8" required autocomplete="new-password"></div>
+        <div style="margin-bottom:14px"><label>Repita a nova senha</label><input type="password" id="s-nova2" minlength="8" required autocomplete="new-password"></div>
+        <button class="b1" type="submit" style="width:100%">Salvar e entrar</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- SISTEMA -->
+<div id="app" class="layout" hidden>
+  <aside class="side">
+    <div class="marca"><img src="/assets/logo.png" alt=""><div><b>Pequeno Aprendiz</b><span>Gestão escolar 2027</span></div></div>
+    <nav id="nav"></nav>
+    <div class="usuario"><div class="av" id="u-av">?</div><div class="info"><b id="u-nome"></b><span id="u-papel"></span></div><button type="button" id="sair">Sair</button></div>
+  </aside>
+  <div class="conteudo">
+    <header class="hdr"><button class="menu" type="button" id="menu">&#9776;</button><div><h1 id="titulo">Painel</h1><p id="subtitulo"></p></div><div class="dir" id="hdr-dir"></div></header>
+    <main>
 
 <!-- PAINEL -->
-<main id="v-painel" style="display:none">
-  <div class="cards" id="cards"></div>
-  <div class="cols">
-    <section><h2>Parcelas em atraso</h2><ul class="lista" id="l-atraso"></ul></section>
-    <section><h2>Vencem nos próximos 7 dias</h2><ul class="lista" id="l-vencer"></ul></section>
-    <section><h2>Aguardando assinatura</h2><ul class="lista" id="l-assinar"></ul></section>
-    <section><h2>Atenção: 1ª parcela não paga (item 2.4)</h2><p class="sub">Contratos assinados há mais de 5 dias sem a 1ª parcela paga ficam sem efeito.</p><ul class="lista" id="l-prazo"></ul></section>
+<div class="view" id="v-painel">
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <section id="sec-grafico"><h2>Previsto x recebido em 2027<span class="dir mini" id="graf-tot"></span></h2><div class="grafico" id="grafico"></div>
+      <div class="legenda"><span><i style="background:#d9cdee"></i>Previsto</span><span><i style="background:#1f8a55"></i>Recebido</span><span><i style="background:#c0392b"></i>Em atraso</span></div></section>
+    <section><h2>Atalhos</h2><div class="rapidas" id="rapidas"></div>
+      <h2 style="margin-top:18px">Ocupação por horário</h2><ul class="lista" id="ocup"></ul></section>
   </div>
-</main>
+  <div class="cols" id="pendencias"></div>
+</div>
+
+<!-- PRÉ-MATRÍCULAS -->
+<div class="view" id="v-pre">
+  <section><h2>Links para os responsáveis</h2>
+    <div class="g">
+      <div><label>Pré-matrícula (link público, sem contrato)</label><div class="code" id="link-pre"></div>
+        <div class="acoes"><button class="b3 sm" type="button" id="pre-copiar">Copiar link</button><button class="b5 sm" type="button" id="pre-wa">Enviar pelo WhatsApp</button></div></div>
+      <div><label>Matrícula com contrato (o responsável preenche e assina)</label><p class="sub" style="margin:0 0 6px">Gera um link de uso único. Os dados da escola já vêm preenchidos e o preço segue a tabela do pacote.</p>
+        <button class="b1 sm" type="button" id="conv-novo">Gerar link de matrícula</button></div>
+    </div>
+  </section>
+  <div class="tools">
+    <select id="pre-filtro"><option value="ativas">Novas e lista de espera</option><option value="nova">Novas</option><option value="espera">Lista de espera</option><option value="convertida">Convertidas em contrato</option><option value="descartada">Descartadas</option><option value="">Todas</option></select>
+    <input id="pre-busca" placeholder="Buscar aluno ou responsável">
+  </div>
+  <div class="tw"><table class="ctl"><thead><tr><th>Recebida em</th><th>Aluno(a) / responsável</th><th>Pacote</th><th>Horário</th><th>Situação</th><th></th></tr></thead><tbody id="t-pre"></tbody></table></div>
+  <section style="margin-top:16px"><h2>Links de matrícula gerados</h2><div class="tw" style="box-shadow:none"><table class="ctl"><thead><tr><th>Criado em</th><th>Para</th><th>Pacote / horário</th><th>Situação</th><th></th></tr></thead><tbody id="t-conv"></tbody></table></div></section>
+</div>
 
 <!-- CONTRATOS -->
-<main id="v-contratos" style="display:none">
+<div class="view" id="v-contratos">
   <div class="tools">
     <input id="busca" placeholder="Buscar aluno ou responsável">
     <select id="filtro"><option value="">Todos (menos cancelados)</option><option value="rascunho">Rascunho</option><option value="enviado">Aguardando assinatura</option><option value="assinado">Assinados</option><option value="cancelado">Cancelados</option></select>
-    <button type="button" class="b1" data-ir="novo">+ Novo contrato</button>
-    <button type="button" class="b2" id="b-lista">Lista de responsáveis (PDF)</button>
-    <button type="button" class="b3" id="b-lista-branco">Lista em branco (PDF)</button>
-    <button type="button" class="b3" id="b-csv">Exportar planilha (CSV)</button>
+    <select id="filtro-h"><option value="">Todos os horários</option></select>
+    <span class="esp"></span>
+    <button type="button" class="b3 sm" id="b-lista">Lista de responsáveis (PDF)</button>
+    <button type="button" class="b3 sm" id="b-lista-branco">Lista em branco (PDF)</button>
+    <button type="button" class="b3 sm" id="b-csv">Planilha (CSV)</button>
   </div>
   <div class="tw"><table class="ctl"><thead><tr>
     <th>Aluno(a) / responsável</th><th>Pacote</th><th>Situação</th><th>Assinaturas</th><th>1ª parcela</th>
-    <th>Anexos I a III</th><th>Via entregue</th><th>Observações</th><th></th></tr></thead><tbody id="t-contratos"></tbody></table></div>
-</main>
+    <th class="c">Anexos I a III</th><th class="c">Via entregue</th><th>Observações</th><th></th></tr></thead><tbody id="t-contratos"></tbody></table></div>
+</div>
 
 <!-- NOVO CONTRATO -->
-<main id="v-novo" style="display:none">
+<div class="view" id="v-novo">
   <div id="aviso-edicao" class="resumo" style="display:none;margin:0 0 12px"></div>
   <form id="f" autocomplete="off">
 
@@ -130,6 +161,7 @@
   <div class="pp"><label>Nº de parcelas</label><select name="nparc" id="nparc"></select></div>
   <div class="pp"><label>Dia do vencimento</label><select name="diavenc" id="diavenc"></select></div>
   <div class="pp"><label>Mês da 1ª parcela</label><select name="mes_ini" id="mes_ini"></select></div>
+<div class="full"><label>Horário da turma</label><select name="horario_id" id="horario_id"><option value="">A definir</option></select></div>
 </div>
 <div class="resumo" id="resumo">Selecione o pacote.</div>
 </section>
@@ -179,31 +211,91 @@
 </div>
 </section>
 </form>
-</main>
+</div>
+
+<!-- FREQUÊNCIA -->
+<div class="view" id="v-freq">
+  <section>
+    <div class="tools" style="margin:0">
+      <button type="button" class="b1 sm" data-ftab="dia">Chamada do dia</button>
+      <button type="button" class="b3 sm" data-ftab="mes">Relatório mensal</button>
+    </div>
+  </section>
+  <div id="f-dia">
+    <div class="tools">
+      <input type="date" id="fq-data" style="min-width:160px">
+      <select id="fq-h"><option value="">Todos os horários</option></select>
+      <span class="esp"></span>
+      <button type="button" class="b3 sm" id="fq-todos">Marcar todos presentes</button>
+      <button type="button" class="b1 sm" id="fq-salvar">Salvar chamada</button>
+    </div>
+    <p class="sub">P = presente · F = falta · J = falta justificada · R = reposição (item 3.6 do contrato: registro de frequência).</p>
+    <div class="tw"><table class="ctl"><thead><tr><th>Aluno(a)</th><th>Horário</th><th>Frequência</th><th>Observação / conteúdo</th></tr></thead><tbody id="t-fq"></tbody></table></div>
+  </div>
+  <div id="f-mes" hidden>
+    <div class="tools">
+      <select id="fm-mes"></select>
+      <select id="fm-h"><option value="">Todos os horários</option></select>
+      <span class="esp"></span>
+      <button type="button" class="b3 sm" id="fm-pdf">PDF da turma</button>
+    </div>
+    <p class="sub">O relatório individual é enviado ao responsável pelos canais oficiais. Sem contestação por escrito em até 10 dias, o registro é considerado aceito (item 3.6).</p>
+    <div class="tw"><table class="ctl"><thead><tr><th>Aluno(a)</th><th class="c">P</th><th class="c">F</th><th class="c">J</th><th class="c">R</th><th class="c">Presença</th><th>Enviado</th><th></th></tr></thead><tbody id="t-fm"></tbody></table></div>
+  </div>
+</div>
 
 <!-- PAGAMENTOS -->
-<main id="v-pagamentos" style="display:none">
+<div class="view" id="v-pag">
   <div class="cards" id="cards-pg"></div>
   <div class="tools">
     <select id="pg-filtro"><option value="atraso">Em atraso</option><option value="7d">Vencem em 7 dias</option><option value="pendente">Todas pendentes</option><option value="pago">Pagas</option><option value="">Todas</option></select>
     <select id="pg-mes"><option value="">Todos os meses</option></select>
     <input id="pg-busca" placeholder="Buscar aluno ou responsável">
-    <button type="button" class="b3" id="pg-sync">Atualizar pagamentos do Asaas</button>
+    <span class="esp"></span>
+    <button type="button" class="b3 sm" id="pg-sync">Atualizar do Asaas</button>
   </div>
-  <div class="tw"><table class="ctl"><thead><tr><th>Vencimento</th><th>Aluno(a) / responsável</th><th>Parcela</th><th>Valor</th><th>Situação</th><th>Pagamento</th><th></th></tr></thead><tbody id="t-parcelas"></tbody></table></div>
-</main>
+  <div class="tw"><table class="ctl"><thead><tr><th>Vencimento</th><th>Aluno(a) / responsável</th><th>Parcela</th><th class="r">Valor</th><th>Situação</th><th>Pagamento</th><th></th></tr></thead><tbody id="t-parcelas"></tbody></table></div>
+</div>
+
+<!-- FINANCEIRO -->
+<div class="view" id="v-fin">
+  <div class="kpis" id="fin-kpis"></div>
+  <div class="grid2">
+    <section><h2>Fluxo mensal 2027<span class="dir"><button class="b3 sm" type="button" id="fin-csv">Exportar CSV</button> <button class="b3 sm" type="button" id="fin-pdf">PDF</button></span></h2>
+      <div class="tw" style="box-shadow:none"><table class="ctl" id="fin-tab"></table></div></section>
+    <section><h2>Previsão de caixa</h2><div id="fin-prev"></div><h2 style="margin-top:18px">Receita por pacote</h2><div id="fin-pac"></div></section>
+  </div>
+  <section><h2>Maiores débitos em aberto</h2><div class="tw" style="box-shadow:none"><table class="ctl"><thead><tr><th>Aluno(a) / responsável</th><th class="c">Parcelas em atraso</th><th class="r">Valor</th><th>Mais antiga</th><th></th></tr></thead><tbody id="fin-dev"></tbody></table></div></section>
+</div>
+
+<!-- HORÁRIOS E VAGAS -->
+<div class="view" id="v-hor">
+  <div class="kpis" id="hor-kpis"></div>
+  <div class="grid2">
+    <section><h2>Turmas e horários<span class="dir"><button class="b1 sm" type="button" id="hor-novo">+ Novo horário</button></span></h2>
+      <div class="tw" style="box-shadow:none"><table class="ctl"><thead><tr><th>Horário</th><th>Dias</th><th>Ocupação</th><th></th></tr></thead><tbody id="t-hor"></tbody></table></div></section>
+    <section><h2>Alunos por horário</h2><select id="hor-ver" style="margin-bottom:10px"></select><ul class="lista" id="hor-alunos"></ul></section>
+  </div>
+</div>
+
+<!-- USUÁRIOS -->
+<div class="view" id="v-usu">
+  <div class="tools"><span class="esp"></span><button type="button" class="b1 sm" id="usu-novo">+ Novo usuário</button></div>
+  <div class="tw"><table class="ctl"><thead><tr><th>Nome / e-mail</th><th>Perfil</th><th>Pode acessar</th><th>Situação</th><th></th></tr></thead><tbody id="t-usu"></tbody></table></div>
+  <section style="margin-top:16px"><h2>Perfis</h2><p class="sub" style="margin:0"><b>Administrador do sistema</b>: acesso total, inclusive a outros administradores. <b>Administrador</b>: acesso total à escola. <b>Professor(a)</b>: vê somente as áreas marcadas pelo administrador.</p></section>
+</div>
 
 <!-- CONFIGURAÇÕES -->
-<main id="v-config" style="display:none">
+<div class="view" id="v-config">
   <section><h2>Asaas (cobranças)</h2>
     <div class="g">
       <div><label>Ambiente</label><select id="c-asaas-env"><option value="sandbox">Sandbox (testes)</option><option value="producao">Produção (cobranças reais)</option></select></div>
       <div><label>Chave da API do Asaas <span id="c-asaas-ok"></span></label><input id="c-asaas-key" type="password" placeholder="cole aqui para salvar ou trocar" autocomplete="off"></div>
     </div>
-    <p class="sub" style="margin-top:12px">Para o pagamento baixar sozinho, cadastre no Asaas (Integrações, Webhooks) este endereço e este token de autenticação, marcando os eventos de cobrança:</p>
+    <p class="sub" style="margin-top:12px">Com a chave salva, as cobranças são criadas sozinhas quando o Contratante 1 assina, e o link da 1ª parcela aparece na tela de assinatura. Para o pagamento baixar sozinho, cadastre no Asaas (Integrações, Webhooks) este endereço e este token:</p>
     <div class="g"><div><label>URL do webhook</label><div class="code" id="c-wh-url"></div></div><div><label>Token de autenticação</label><div class="code" id="c-wh-token"></div></div></div>
   </section>
-  <section><h2>E-mail para os códigos de assinatura (Gmail)</h2>
+  <section><h2>E-mail (códigos de assinatura, cópias e comunicados)</h2>
     <div class="g">
       <div><label>E-mail do Gmail</label><input id="c-smtp-user" placeholder="equipe.pequenoaprendiz@gmail.com"></div>
       <div><label>Senha de app do Gmail <span id="c-smtp-ok"></span></label><input id="c-smtp-pass" type="password" placeholder="16 letras, sem espaços" autocomplete="off"></div>
@@ -214,20 +306,18 @@
   </section>
   <section><h2>Dados gerais</h2>
     <div class="g">
-      <div><label>Endereço do sistema (link enviado aos responsáveis)</label><input id="c-app-url" placeholder="https://seu-projeto.vercel.app"></div>
+      <div><label>Endereço do sistema (links enviados aos responsáveis)</label><input id="c-app-url" placeholder="https://seu-projeto.vercel.app"></div>
       <div><label>Nome da contratada (assinatura)</label><input id="c-ct-nome"></div>
       <div><label>CPF da contratada</label><input id="c-ct-cpf" data-mask="cpf"></div>
     </div>
+    <p class="sub" style="margin-top:10px" id="c-modelo"></p>
   </section>
   <div class="acoes"><button type="button" class="b1" id="c-salvar">Salvar configurações</button></div>
-  <section><h2>Usuários do painel</h2>
-    <div class="g">
-      <div><label>Nome</label><input id="u-nome"></div><div><label>E-mail</label><input id="u-email" type="email"></div>
-      <div><label>Senha inicial (mín. 8)</label><input id="u-senha" type="password" autocomplete="new-password"></div>
-    </div>
-    <div class="acoes"><button type="button" class="b3" id="u-add">Adicionar usuário</button></div>
-  </section>
-</main>
+</div>
+
+    </main>
+  </div>
+</div>
 
 <div class="bar" id="bar" style="display:none">
   <button class="b3" id="bn-limpar" type="button">Limpar</button>
@@ -244,6 +334,7 @@
 <script src="/vendor/jszip.min.js"></script>
 <script src="/vendor/qrcode.js"></script>
 <script src="/assets/modelo.js"></script>
+<script src="/assets/core.js"></script>
 <script src="/assets/common.js"></script>
 <script src="/assets/painel.js"></script>
 </body>

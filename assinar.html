@@ -7,23 +7,23 @@
 <title>Assinar contrato · Espaço Pequeno Aprendiz</title>
 <link rel="icon" href="/assets/logo.png">
 <link rel="stylesheet" href="/assets/app.css">
-<style>main{max-width:860px} .passo{display:none} .passo.on{display:block} #doc .hg{display:inline-block;text-indent:0} #doc table{border-collapse:collapse;max-width:100%} #doc table.t td{border:1px solid #999;padding:2px 5px} #doc table.t td p{margin:0!important}</style>
+<style>main{max-width:860px}</style>
 </head>
-<body>
-<header class="top"><img src="/assets/logo.png" alt="Pequeno Aprendiz"><div><h1>Assinatura do contrato</h1><p>Espaço Pequeno Aprendiz · Pacote Anual 2027</p></div></header>
+<body class="publico">
+<header class="top"><img src="/assets/logo.png" alt="Pequeno Aprendiz"><div><h1 id="h-tit">Assinatura do contrato</h1><p>Espaço Pequeno Aprendiz · Pacote Anual 2027</p></div></header>
 <main>
   <section id="carregando"><p>Carregando o contrato...</p></section>
   <section id="falha" style="display:none"><h2>Não foi possível abrir</h2><p id="falha-txt"></p></section>
 
   <div id="conteudo" style="display:none">
     <section>
-      <h2>Contrato nº <span id="codigo"></span></h2>
+      <h2><span id="rot">Contrato</span> nº <span id="codigo"></span></h2>
       <p class="sub">Aluno(a): <b id="aluno"></b></p>
       <ul class="lista" id="sigs"></ul>
     </section>
 
     <section id="p-ler" class="passo on">
-      <h2><span class="n">1</span>Leia o contrato</h2>
+      <h2><span class="n">1</span>Leia o <span class="rot-doc">contrato</span></h2>
       <p class="sub">Leia com atenção, especialmente as cláusulas em negrito. Role até o final para continuar.</p>
       <div class="doc" id="doc"></div>
       <div class="acoes"><button class="b3 sm" id="b-imprimir" type="button">Baixar / imprimir para ler com calma</button></div>
@@ -47,14 +47,17 @@
       <div class="acoes"><button class="b3 sm" id="b-limpar" type="button">Limpar</button></div>
       <div class="chk" style="margin:8px 0 12px"><label style="align-items:flex-start"><input type="checkbox" id="aceite" style="margin-top:3px">
         <span>Declaro que li e compreendi todas as cláusulas deste contrato e dos seus anexos, especialmente as redigidas em destaque, que as informações são verdadeiras e que aceito assinar eletronicamente, reconhecendo esta forma de assinatura como válida e eficaz (art. 10, § 2º, da MP nº 2.200-2/2001 e Lei nº 14.063/2020).</span></label></div>
-      <button class="b2" id="b-assinar" type="button" style="width:100%">Assinar contrato</button>
+      <button class="b2" id="b-assinar" type="button" style="width:100%">Assinar</button>
       <p class="sub" style="margin-top:10px">Ao assinar, ficam registrados a data, a hora, o endereço IP e o aparelho usado, junto com o código de verificação do documento.</p>
     </section>
 
     <section id="p-fim" class="passo">
-      <h2>Assinatura registrada</h2>
-      <p id="fim-txt"></p>
-      <div class="acoes"><button class="b1" id="b-copia" type="button">Baixar minha cópia (PDF)</button><a class="b3" id="b-verif" style="padding:10px 16px;border-radius:9px;text-decoration:none;font-weight:bold" target="_blank">Verificar autenticidade</a></div>
+      <h2 id="fim-t">Assinatura registrada</h2>
+      <div class="sucesso" id="fim-txt"></div>
+      <div id="pagar"></div>
+      <h2 style="margin-top:18px">Sua cópia</h2>
+      <div class="acoes"><button class="b1" id="b-copia" type="button">Baixar minha cópia (PDF)</button><button class="b5" id="b-wa" type="button">Enviar cópia pelo WhatsApp</button><button class="b3" id="b-mail" type="button">Receber por e-mail</button><a class="b3" id="b-verif" target="_blank">Verificar autenticidade</a></div>
+      <p class="sub">A cópia traz o manifesto das assinaturas, com o QR code e o código de verificação. Guarde este link: ele também abre a sua via.</p>
     </section>
   </div>
 </main>

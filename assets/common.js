@@ -46,7 +46,7 @@ function manifestoHTML(c, assinaturas) {
   }).join("");
   return "<div class='man'><div class='qr'><img src='" + qrDataUrl(url) + "'><br>Verifique a autenticidade</div>" +
     "<h2>MANIFESTO DE ASSINATURAS ELETRÔNICAS</h2>" +
-    "<p><b>Documento:</b> Contrato de Prestação de Serviços Educacionais · Reforço Escolar (Pacote Anual 2027)<br><b>Aluno(a):</b> " + esc(c.aluno || "") +
+    "<p><b>Documento:</b> " + (c.tipo == "aditivo" ? "Termo Aditivo ao Contrato de Prestação de Serviços Educacionais (troca de pacote)" : "Contrato de Prestação de Serviços Educacionais · Reforço Escolar (Pacote Anual 2027)") + "<br><b>Aluno(a):</b> " + esc(c.aluno || "") +
     "<br><b>Código de verificação:</b> " + esc(c.codigo) + "<br><b>Situação:</b> " + (c.status == "assinado" ? "Assinado por todas as partes em " + esc(dataHora(c.assinado_em)) : "Assinatura em andamento") + "</p>" +
     "<p class='hash'><b>Hash SHA-256 do documento:</b> " + esc(c.documento_hash || "") + "<br><b>Hash SHA-256 do conjunto assinado:</b> " + esc(c.hash_final || "(gerado ao final das assinaturas)") + "</p>" +
     "<table>" + linhas + "</table>" +
@@ -57,9 +57,9 @@ function manifestoHTML(c, assinaturas) {
 
 function documentoHTML(corpo, opcoes) {
   opcoes = opcoes || {};
-  var rod = opcoes.codigo ? "<div class='rodape'>Contrato nº " + esc(opcoes.codigo) + " · documento assinado eletronicamente · verifique em " + esc(urlVerificar(opcoes.codigo)) + "</div>" : "";
+  var rod = opcoes.codigo ? "<div class='rodape'>" + (opcoes.rotulo || "Contrato") + " nº " + esc(opcoes.codigo) + " · documento assinado eletronicamente · verifique em " + esc(urlVerificar(opcoes.codigo)) + "</div>" : "";
   return "<!DOCTYPE html><html lang='pt-BR'><head><meta charset='utf-8'><title>" + esc(opcoes.titulo || "Contrato") + "</title><style>" + PRINT_CSS + "</style></head><body>" + rod +
-    "<table class='page'><thead><tr><td><img src='" + MODELO.logo + "'></td></tr></thead>" + (rod ? "<tfoot><tr><td></td></tr></tfoot>" : "") +
+    "<table class='page'><thead><tr><td><img src='" + logoSrc() + "'></td></tr></thead>" + (rod ? "<tfoot><tr><td></td></tr></tfoot>" : "") +
     "<tbody><tr><td>" + corpo + (opcoes.manifesto || "") + "</td></tr></tbody></table></body></html>";
 }
 
@@ -102,3 +102,17 @@ function assinaturaPad(canvas) {
     }
   };
 }
+
+function logoSrc() { return window.MODELO ? MODELO.logo : location.origin + "/assets/logo.png"; }
+function dig(s) { return String(s || "").replace(/\D/g, ""); }
+function wa(tel, texto) { var d = dig(tel); if (d && d.length <= 11) d = "55" + d; window.open("https://wa.me/" + d + "?text=" + encodeURIComponent(texto), "_blank"); }
+function brl(n) { return Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function dmy(v) { if (!v) return ""; var p = String(v).slice(0, 10).split("-"); return p.length == 3 ? p[2] + "/" + p[1] + "/" + p[0] : v; }
+function hojeISO() { return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function mascara(e) {
+  var t = e.target.getAttribute && e.target.getAttribute("data-mask"); if (!t) return; var d = e.target.value.replace(/\D/g, "");
+  if (t == "cpf") { d = d.slice(0, 11); e.target.value = d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2"); }
+  if (t == "tel") { d = d.slice(0, 11); e.target.value = !d ? "" : d.length > 10 ? d.replace(/(\d{2})(\d{5})(\d{0,4})/, "($1) $2-$3") : d.replace(/(\d{2})(\d{0,4})(\d{0,4})/, function (m, a, b, c) { return "(" + a + ") " + b + (c ? "-" + c : ""); }); }
+  if (t == "cep") { d = d.slice(0, 8); e.target.value = d.replace(/(\d{5})(\d)/, "$1-$2"); }
+}
+document.addEventListener("input", mascara);

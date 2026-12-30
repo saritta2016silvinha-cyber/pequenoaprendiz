@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matrícula 2027 · Espaço Pequeno Aprendiz</title>
+<link rel="icon" href="/assets/logo.png">
+<link rel="stylesheet" href="/assets/app.css">
+<style>main{max-width:900px}</style>
+</head>
+<body class="publico">
+<header class="top"><img src="/assets/logo.png" alt="Pequeno Aprendiz"><div><h1 id="tit">Pré-matrícula 2027</h1><p>Espaço Pequeno Aprendiz · Reforço escolar · Betânia/PE</p></div></header>
+<main>
+  <section id="carregando"><p>Carregando...</p></section>
+  <section id="falha" hidden><h2>Não foi possível abrir</h2><p id="falha-txt"></p><p class="sub">Fale com a escola pelo WhatsApp (87) 98183-8377.</p></section>
+
+  <div id="conteudo" hidden>
+    <section>
+      <h2 id="intro-t">Bem-vindo(a)!</h2>
+      <p id="intro" class="sub" style="font-size:14px"></p>
+      <div class="empresa"><b>CONTRATADA:</b> SARA RAQUEL DE LIMA ROZENDO, nome fantasia ESPAÇO PEQUENO APRENDIZ, CNPJ nº 64.267.020/0001-06, Sítio Marianos/Vila São Caetano, nº 88, CEP 56670-000, Betânia/PE. Responsável técnica e pedagógica: Sara Raquel de Lima Rozendo. Contato: equipe.pequenoaprendiz@gmail.com · (87) 98183-8377.</div>
+    </section>
+    <form id="f" autocomplete="on">
+<div style="position:absolute;left:-5000px" aria-hidden="true"><label>Não preencha</label><input name="hp_site" tabindex="-1" autocomplete="off"></div>
+
+<section><h2><span class="n">1</span>Seus dados (responsável financeiro)</h2>
+<div class="g">
+  <div class="full"><label>Nome completo</label><input name="c1_nome"></div>
+  <div><label>Nacionalidade</label><input name="c1_nac" value="brasileira"></div>
+  <div><label>Estado civil</label><select name="c1_civil"><option></option><option>solteira</option><option>solteiro</option><option>casada</option><option>casado</option><option>divorciada</option><option>divorciado</option><option>viúva</option><option>viúvo</option><option>em união estável</option></select></div>
+  <div><label>Profissão</label><input name="c1_prof"></div>
+  <div><label>RG</label><input name="c1_rg"></div>
+  <div><label>Órgão emissor/UF</label><input name="c1_org" placeholder="SDS/PE"></div>
+  <div><label>CPF</label><input name="c1_cpf" data-mask="cpf"></div>
+  <div><label>Telefone / WhatsApp</label><input name="c1_tel" data-mask="tel"></div>
+  <div><label>E-mail</label><input name="c1_email" type="email"></div>
+  <div class="full"><label>Endereço (rua, nº, bairro/sítio)</label><input name="c1_end"></div>
+  <div><label>CEP</label><input name="c1_cep" data-mask="cep" value="56670-000"></div>
+  <div><label>Cidade/UF</label><input name="c1_cid" value="Betânia/PE"></div>
+  <div><label>Vínculo com o(a) aluno(a)</label><select name="c1_vinc"><option></option><option value="mae">mãe</option><option value="pai">pai</option><option value="tutor">tutor(a)</option><option value="guard">guardião(ã)</option><option value="outro">outro</option></select></div>
+  <div><label>Se outro, qual?</label><input name="c1_vinc_outro" placeholder="ex.: avó"></div>
+</div>
+<details><summary>Adicionar um segundo responsável financeiro (opcional)</summary>
+<div class="g" style="margin-top:10px">
+  <div class="full"><label>Nome completo</label><input name="c2_nome"></div>
+  <div><label>Nacionalidade</label><input name="c2_nac"></div>
+  <div><label>Estado civil</label><select name="c2_civil"><option></option><option>solteira</option><option>solteiro</option><option>casada</option><option>casado</option><option>divorciada</option><option>divorciado</option><option>viúva</option><option>viúvo</option><option>em união estável</option></select></div>
+  <div><label>Profissão</label><input name="c2_prof"></div>
+  <div><label>RG</label><input name="c2_rg"></div>
+  <div><label>Órgão emissor/UF</label><input name="c2_org"></div>
+  <div><label>CPF</label><input name="c2_cpf" data-mask="cpf"></div>
+  <div><label>Telefone / WhatsApp</label><input name="c2_tel" data-mask="tel"></div>
+  <div><label>E-mail</label><input name="c2_email" type="email"></div>
+  <div class="full"><label>Endereço</label><input name="c2_end"></div>
+  <div><label>CEP</label><input name="c2_cep" data-mask="cep"></div>
+  <div><label>Cidade/UF</label><input name="c2_cid"></div>
+  <div><label>Vínculo com o(a) aluno(a)</label><select name="c2_vinc"><option></option><option value="mae">mãe</option><option value="pai">pai</option><option value="tutor">tutor(a)</option><option value="guard">guardião(ã)</option><option value="outro">outro</option></select></div>
+  <div><label>Se outro, qual?</label><input name="c2_vinc_outro"></div>
+</div></details>
+</section>
+
+<section><h2><span class="n">2</span>Aluno(a)</h2>
+<div class="g">
+  <div class="full"><label>Nome completo do(a) aluno(a)</label><input name="al_nome"></div>
+  <div><label>Data de nascimento</label><input name="al_nasc" type="date"></div>
+  <div><label>Ano escolar em 2027</label><input name="al_ano" placeholder="ex.: 3º ano"></div>
+  <div><label>Escola regular</label><input name="al_escola"></div>
+  <div><label>Turno na escola regular</label><select name="al_turno"><option></option><option>manhã</option><option>tarde</option><option>integral</option></select></div>
+</div>
+</section>
+
+<section><h2><span class="n">3</span>Pacote e pagamento</h2>
+<div class="g">
+  <div><label>Pacote</label><select name="pacote" id="pacote"><option value="">Selecione</option></select></div>
+  <div><label>Forma de pagamento</label><select name="forma" id="forma"><option value="parc">Parcelado</option><option value="vista">À vista</option></select></div>
+  <div><label>Valor total (R$)</label><input name="vtotal" id="vtotal" readonly placeholder="conforme o pacote"></div>
+  <div class="pv"><label>Data do pagamento à vista</label><input name="dt_vista" type="date"></div>
+  <div class="pp"><label>Nº de parcelas</label><select name="nparc" id="nparc"></select></div>
+  <div class="pp"><label>Dia do vencimento</label><select name="diavenc" id="diavenc"></select></div>
+  <div class="pp"><label>Mês da 1ª parcela</label><select name="mes_ini" id="mes_ini"></select></div>
+<div class="full"><label>Horário da turma</label><select name="horario_id" id="horario_id"><option value="">A definir</option></select></div>
+</div>
+<div class="resumo" id="resumo">Selecione o pacote.</div>
+</section>
+
+<section><h2><span class="n">4</span>Anexos (imagem, saúde, autorizados e saída)</h2>
+<p class="sub">Autorizações e informações de saúde. Elas fazem parte do contrato (Anexos I a III).</p>
+<div class="g">
+  <div class="full chk"><label><input type="checkbox" id="rl_mesmo" checked>O responsável legal da criança é a mesma pessoa dos dados acima</label></div>
+  <div class="rl"><label>Nome do responsável legal</label><input name="rl_nome"></div>
+  <div class="rl"><label>CPF</label><input name="rl_cpf" data-mask="cpf"></div>
+  <div class="rl"><label>Vínculo</label><select name="rl_vinc"><option></option><option value="mae">mãe</option><option value="pai">pai</option><option value="tutor">tutor(a)</option><option value="guard">guardião(ã)</option></select></div>
+  <div><label>Uso de imagem (Anexo I)</label><select name="img"><option value="">Selecione</option><option value="sim">Autorizo</option><option value="nao">Não autorizo</option></select></div>
+  <div><label>Saída desacompanhada (Anexo III)</label><select name="saida"><option value="">Selecione</option><option value="nao">Não autorizo</option><option value="sim">Autorizo</option></select></div>
+</div>
+<details><summary>Ficha de saúde (Anexo II)</summary>
+<div class="chk" style="margin-top:10px"><label><input type="checkbox" id="s_saudavel">Criança saudável: sem alergias, restrições alimentares, medicamentos de uso contínuo ou condições que exijam cuidado</label></div>
+<div class="g" style="margin-top:10px">
+  <div><label>Alergias</label><input name="s_alerg" class="sau"></div>
+  <div><label>Restrições alimentares</label><input name="s_restr" class="sau"></div>
+  <div><label>Medicamentos de uso contínuo</label><input name="s_medc" class="sau"></div>
+  <div><label>Condições que exijam cuidado</label><input name="s_cond" class="sau"></div>
+  <div><label>Plano de saúde / nº</label><input name="s_plano"></div>
+  <div><label>Contato de emergência 1 (nome, vínculo, telefone)</label><input name="s_emerg1"></div>
+  <div><label>Contato de emergência 2</label><input name="s_emerg2"></div>
+</div>
+<p class="sub" style="margin-top:12px">Medicamento durante a aula (com receita):</p>
+<div class="g c3">
+  <div><label>Medicamento 1</label><input name="m1_nome"></div><div><label>Dose</label><input name="m1_dose"></div><div><label>Horário</label><input name="m1_hora"></div><div><label>Período</label><input name="m1_per"></div>
+  <div><label>Medicamento 2</label><input name="m2_nome"></div><div><label>Dose</label><input name="m2_dose"></div><div><label>Horário</label><input name="m2_hora"></div><div><label>Período</label><input name="m2_per"></div>
+</div></details>
+<details><summary>Pessoas autorizadas a buscar (Anexo III)</summary>
+<div class="g c3" style="margin-top:10px">
+  <div><label>Nome 1</label><input name="au1_nome"></div><div><label>Documento</label><input name="au1_doc"></div><div><label>Vínculo</label><input name="au1_vinc"></div><div><label>Telefone</label><input name="au1_tel" data-mask="tel"></div>
+  <div><label>Nome 2</label><input name="au2_nome"></div><div><label>Documento</label><input name="au2_doc"></div><div><label>Vínculo</label><input name="au2_vinc"></div><div><label>Telefone</label><input name="au2_tel" data-mask="tel"></div>
+  <div><label>Nome 3</label><input name="au3_nome"></div><div><label>Documento</label><input name="au3_doc"></div><div><label>Vínculo</label><input name="au3_vinc"></div><div><label>Telefone</label><input name="au3_tel" data-mask="tel"></div>
+</div></details>
+</section>
+
+
+</form>
+    <section>
+      <div class="chk"><label style="align-items:flex-start"><input type="checkbox" id="lgpd" style="margin-top:3px"><span>Autorizo o Espaço Pequeno Aprendiz a usar estes dados, inclusive as informações de saúde da criança, somente para a matrícula, a execução do contrato e a segurança do(a) aluno(a) (Lei nº 13.709/2018, LGPD).</span></label></div>
+      <div class="acoes" style="margin-top:14px"><button class="b2" id="enviar" type="button" style="width:100%;font-size:16px;padding:14px"></button></div>
+      <p class="sub" id="rodape-txt"></p>
+    </section>
+  </div>
+
+  <section id="ok" hidden><h2 id="ok-t"></h2><p id="ok-txt"></p></section>
+</main>
+<div id="msg"></div>
+<script src="/vendor/supabase.js"></script>
+<script src="/assets/core.js"></script>
+<script src="/assets/common.js"></script>
+<script src="/assets/matricula.js"></script>
+</body>
+</html>

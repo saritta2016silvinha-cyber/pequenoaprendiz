@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Documento · Espaço Pequeno Aprendiz</title>
+<link rel="icon" href="/assets/logo.png">
+<link rel="stylesheet" href="/assets/app.css">
+<style>main{max-width:860px}.doc{max-height:none}</style>
+</head>
+<body class="publico">
+<header class="top"><img src="/assets/logo.png" alt="Pequeno Aprendiz"><div><h1 id="tit">Documento</h1><p>Espaço Pequeno Aprendiz · Betânia/PE</p></div></header>
+<main>
+  <section id="carregando"><p>Carregando...</p></section>
+  <section id="falha" hidden><h2>Não foi possível abrir</h2><p id="falha-txt"></p></section>
+  <div id="conteudo" hidden>
+    <section>
+      <div class="doc" id="doc"></div>
+      <div class="acoes"><button class="b1" id="b-pdf" type="button">Baixar / imprimir (PDF)</button><a class="b5" style="padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700;color:#fff" href="https://wa.me/5587981838377" target="_blank">Falar com a escola</a></div>
+      <p class="sub" id="info"></p>
+    </section>
+  </div>
+</main>
+<div id="msg"></div>
+<script src="/vendor/supabase.js"></script>
+<script src="/vendor/qrcode.js"></script>
+<script src="/assets/common.js"></script>
+<script>
+(function () {
+  var q = function (s) { return document.querySelector(s); }, T = new URLSearchParams(location.search).get("t") || "";
+  function falha(t) { q("#carregando").hidden = true; q("#falha").hidden = false; q("#falha-txt").textContent = t; }
+  if (!T) return falha("Link incompleto.");
+  api("doc_ver", { t: T }).then(function (d) {
+    q("#carregando").hidden = true; q("#conteudo").hidden = false;
+    q("#tit").textContent = d.titulo; document.title = d.titulo + " · Espaço Pequeno Aprendiz";
+    q("#doc").innerHTML = d.documento;
+    q("#info").innerHTML = "Documento emitido em " + esc(dataHora(d.criado_em)) + ". A abertura deste link fica registrada.<br><span class='code'>SHA-256: " + esc(d.documento_hash) + "</span>";
+    q("#b-pdf").onclick = function () { imprimir(documentoHTML(d.documento, { titulo: d.titulo }), d.titulo); };
+  }).catch(function (e) { falha(e.message); });
+})();
+</script>
+</body>
+</html>
