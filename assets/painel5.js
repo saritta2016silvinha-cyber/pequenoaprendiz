@@ -254,7 +254,7 @@ async function conferirIndicacao() {
 }
 
 // ===================== site da escola =====================
-var SITE_CAMPOS = [["titulo", "Nome no topo", "Espaço Pequeno Aprendiz"], ["slogan", "Frase de destaque", "Reforço escolar com carinho, método e resultado."],
+var SITE_CAMPOS = [["titulo", "Nome no topo", "Espaço Pequeno Aprendiz"], ["slogan", "Frase de destaque", "Acompanhamento pedagógico individual para o seu filho aprender com confiança."],
   ["sobre", "Sobre o espaço", "O Espaço Pequeno Aprendiz é um reforço escolar em Betânia/PE, com acompanhamento individual de cada criança. Trabalhamos leitura, escrita, matemática e as tarefas da escola em turmas pequenas, com a orientação da professora Sara Raquel de Lima Rozendo.", "area"],
   ["diferenciais", "Diferenciais (um por linha)", "Turmas pequenas e atenção individual\nDiário de aula e relatório de evolução para a família\nApoio nas tarefas e provas da escola\nPortal do responsável com parcelas, frequência e avisos", "area"],
   ["como", "Como funciona (um passo por linha)", "Faça a pré-matrícula pelo site\nA escola entra em contato e confirma a turma\nVocê recebe o contrato digital para assinar pelo celular\nAs aulas começam e você acompanha tudo pelo portal", "area"],
