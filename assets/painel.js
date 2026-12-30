@@ -135,8 +135,7 @@ function mostrar(vw) {
   q("#titulo").textContent = vw == "novo" && EDIT ? "Contrato nº " + EDIT.codigo : x[1];
   q("#subtitulo").textContent = SUBT[vw] || "";
   var hd = "";
-  if (vw == "contratos" && pode("contratos")) hd = "<button class='b6 sm' data-ir='autop'>Solicitar preenchimento ao contratante</button> <button class='b1 sm' data-ir='novo'>+ Novo contrato</button>";
-  if (vw == "painel" && pode("contratos")) hd = "<button class='b1 sm' data-ir='novo'>+ Novo contrato</button>";
+  if ((vw == "contratos" || vw == "painel") && pode("contratos")) hd = "<button class='b1 sm' data-ir='novo'>+ Novo contrato</button>";
   q("#hdr-dir").innerHTML = hd;
   q("#bar").style.display = vw == "novo" ? "flex" : "none";
   if (vw == "config") carregarConfig();
