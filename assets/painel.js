@@ -48,16 +48,17 @@ function pode(p) { return !!ME && (ME.full || !!(ME.permissoes || {})[p]); }
 
 var VIEWS = [
   ["painel", "Painel", "home", null, "Visão geral"],
-  ["pre", "Pré-matrículas", "pre", "prematriculas", "Matrículas"],
-  ["contratos", "Contratos", "doc", "contratos", "Matrículas"],
-  ["novo", "Novo contrato", "novo", "contratos", "Matrículas"],
+  ["contratos", "Contratos", "doc", "contratos", "Contratos"],
+  ["novo", "Novo contrato", "novo", "contratos", "Contratos"],
+  ["autop", "Preenchimento pelo contratante", "link", "contratos", "Contratos"],
+  ["pre", "Pré-matrículas", "pre", "prematriculas", "Captação"],
   ["freq", "Frequência", "freq", "frequencia", "Pedagógico"],
   ["hor", "Horários e vagas", "hor", "*vagas", "Pedagógico"],
   ["pag", "Pagamentos", "pag", "financeiro", "Financeiro"],
   ["fin", "Relatório financeiro", "fin", "financeiro", "Financeiro"],
   ["usu", "Usuários", "usu", "admin", "Sistema"],
   ["config", "Configurações", "cfg", "admin", "Sistema"]];
-var SUBT = { painel: "Resumo da escola em tempo real", pre: "Pedidos recebidos pelo site e links de matrícula", contratos: "Controle dos contratos, assinaturas e entregas",
+var SUBT = { painel: "Resumo da escola em tempo real", pre: "Pedidos de vaga recebidos pelo link público", autop: "Contratos preenchidos e assinados pelo próprio contratante", contratos: "Controle dos contratos, assinaturas e entregas",
   novo: "Preencha os dados do contrato", freq: "Chamada diária e relatório mensal (item 3.6)", hor: "Turmas, capacidade e lista de espera",
   pag: "Parcelas, baixas e lembretes", fin: "Previsto, recebido, inadimplência e previsão de caixa", usu: "Acessos e permissões", config: "Integrações e dados gerais" };
 function podeView(x) { var p = x[3]; if (!p) return true; if (p == "admin") return ME.full; if (p == "*vagas") return pode("vagas") || pode("contratos") || pode("frequencia"); return pode(p); }
@@ -95,6 +96,7 @@ async function recarregar() {
   preencherHorarios();
   badge("pre", DB.pre.filter(function (p) { return p.status == "nova"; }).length);
   badge("contratos", Cs().filter(function (c) { return c.status == "enviado"; }).length);
+  badge("autop", DB.conv.filter(function (cv) { return !cv.usado_em && new Date(cv.expira) >= new Date(); }).length);
   render();
 }
 function Cs() { return DB.contratos.filter(function (c) { return (c.tipo || "contrato") == "contrato"; }); }
@@ -133,7 +135,8 @@ function mostrar(vw) {
   q("#titulo").textContent = vw == "novo" && EDIT ? "Contrato nº " + EDIT.codigo : x[1];
   q("#subtitulo").textContent = SUBT[vw] || "";
   var hd = "";
-  if ((vw == "painel" || vw == "contratos" || vw == "pre") && pode("contratos")) hd = "<button class='b6 sm' id='hd-conv'>Responsável preenche (link)</button> <button class='b1 sm' data-ir='novo'>+ Novo contrato</button>";
+  if (vw == "contratos" && pode("contratos")) hd = "<button class='b6 sm' data-ir='autop'>Solicitar preenchimento ao contratante</button> <button class='b1 sm' data-ir='novo'>+ Novo contrato</button>";
+  if (vw == "painel" && pode("contratos")) hd = "<button class='b1 sm' data-ir='novo'>+ Novo contrato</button>";
   q("#hdr-dir").innerHTML = hd;
   q("#bar").style.display = vw == "novo" ? "flex" : "none";
   if (vw == "config") carregarConfig();
@@ -143,7 +146,6 @@ function mostrar(vw) {
 }
 document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-ir]"); if (b) { if (b.dataset.ir == "novo") novoContrato(); mostrar(b.dataset.ir); }
-  if (e.target.closest("#hd-conv")) novoConvite();
 });
 function render() {
   if (!ME) return;
@@ -152,6 +154,7 @@ function render() {
   if (VIEW == "pag") renderPagamentos();
   if (VIEW == "fin") renderFinanceiro();
   if (VIEW == "pre") renderPre();
+  if (VIEW == "autop") renderConvites();
   if (VIEW == "hor") renderHorarios();
   if (VIEW == "novo") renderAvisoEdicao();
   if (VIEW == "freq" && FTAB == "mes") carregarMes();
@@ -236,7 +239,7 @@ function renderPainel() {
   q("#sec-grafico").hidden = !pode("financeiro");
   if (pode("financeiro")) { var m = mensal(); q("#grafico").innerHTML = graficoSVG(m); q("#graf-tot").textContent = "Previsto R$ " + brl(m.reduce(function (s, x) { return s + x.prev; }, 0)); }
   var at = [];
-  if (pode("contratos")) at.push(["novo", "Novo contrato (eu preencho)", "data-ir='novo'"], ["link", "Responsável preenche e assina (link)", "id='at-conv'"]);
+  if (pode("contratos")) at.push(["novo", "Novo contrato", "data-ir='novo'"], ["link", "Preenchimento pelo contratante", "data-ir='autop'"]);
   if (pode("frequencia")) at.push(["freq", "Fazer a chamada", "data-ir='freq'"]);
   if (pode("financeiro")) at.push(["pag", "Parcelas em atraso", "data-ir='pag'"], ["fin", "Relatório financeiro", "data-ir='fin'"]);
   if (pode("contratos")) at.push(["lista", "Lista de responsáveis", "id='at-lista'"]);
@@ -260,7 +263,7 @@ function renderPainel() {
   }).join("") || liVazio("Nenhuma pré-matrícula nova.")]);
   q("#pendencias").innerHTML = cols.map(function (c) { return "<section><h2>" + c[0] + "</h2>" + (c[2] ? "<p class='sub'>" + c[2] + "</p>" : "") + "<ul class='lista'>" + c[1] + "</ul></section>"; }).join("");
 }
-document.addEventListener("click", function (e) { if (e.target.closest("#at-conv")) novoConvite(); if (e.target.closest("#at-lista")) listaResponsaveis(); });
+document.addEventListener("click", function (e) { if (e.target.closest("#at-lista")) listaResponsaveis(); });
 function liOcup(h) {
   var oc = DB.ocup[h.id] || 0, pct = h.capacidade ? Math.min(100, Math.round(oc / h.capacidade * 100)) : 0;
   return "<li style='display:block'><div style='display:flex;justify-content:space-between'><span><b>" + esc(h.nome) + "</b> <span class='mini' style='display:inline'>" + esc([h.dias, h.hora_ini && h.hora_ini + (h.hora_fim ? "–" + h.hora_fim : "")].filter(Boolean).join(" · ")) + "</span></span><span>" + oc + "/" + h.capacidade + "</span></div>" +
@@ -309,7 +312,7 @@ function renderContratos() {
     var pg = !pode("financeiro") ? "<span class='mini'>sem acesso</span>" : !p1 ? "<span class='mini'>sem cobrança</span>" : (p1.status == "pago" ? "<span class='ok-txt'>Paga</span><span class='mini'>" + dmy(p1.pago_em) + "</span>" : "Vence " + dmy(p1.vencimento) + "<span class='mini'>R$ " + brl(p1.valor) + "</span>");
     return "<tr data-id='" + c.id + "'><td><b>" + esc(c.aluno || "(sem nome)") + "</b><span class='mini'>" + esc(c.responsavel || "") + (c.responsavel_tel ? " · " + esc(c.responsavel_tel) : "") + "</span>" + (h ? "<span class='mini'>&#128339; " + esc(h.nome) + "</span>" : "") + "</td>" +
       "<td>" + esc((c.pacote || "").replace("Pequeno Aprendiz ", "")) + "<span class='mini'>" + (c.valor_total ? "R$ " + brl(c.valor_total) : "") + (c.forma == "parc" ? " · " + c.n_parcelas + "x" : c.forma == "vista" ? " · à vista" : "") + "</span>" + (nad ? "<span class='mini'>" + nad + " termo(s) aditivo(s)</span>" : "") + "</td>" +
-      "<td><span class='st " + s[0] + "'>" + s[1] + "</span><span class='mini'>nº " + esc(c.codigo) + (c.origem == "link" ? " · preenchido pelo responsável" : c.origem == "prematricula" ? " · da pré-matrícula" : "") + "</span></td><td style='font-size:12px'>" + sig + "</td><td>" + pg + "</td>" +
+      "<td><span class='st " + s[0] + "'>" + s[1] + "</span><span class='mini'>nº " + esc(c.codigo) + (c.origem == "link" ? " · preenchido pelo contratante" : c.origem == "prematricula" ? " · da pré-matrícula" : "") + "</span></td><td style='font-size:12px'>" + sig + "</td><td>" + pg + "</td>" +
       "<td class='c'><input type='checkbox' data-chk='chk_anexos'" + (c.chk_anexos ? " checked" : "") + "></td><td class='c'><input type='checkbox' data-chk='chk_via'" + (c.chk_via ? " checked" : "") + "></td>" +
       "<td><input class='obs' data-chk='obs' value='" + esc(c.obs || "") + "' placeholder='anotação'></td><td><button class='b1 sm' data-det='" + c.id + "'>Abrir</button></td></tr>";
   }).join("");
@@ -379,7 +382,6 @@ function novoContrato() { EDIT = null; carregarForm({}); q("#dt_ass").value = ho
 function editar(id) { var c = contrato(id); EDIT = c; carregarForm(c.dados || {}); f.elements["horario_id"].value = c.horario_id || ""; mostrar("novo"); }
 function renderAvisoEdicao() {
   var a = q("#aviso-edicao");
-  q("#escolha").hidden = !!EDIT;
   if (!EDIT) { a.style.display = "none"; ["bs", "be"].forEach(function (i) { q("#" + i).disabled = false; }); return; }
   var bloqueado = EDIT.status != "rascunho";
   a.style.display = "block"; a.innerHTML = bloqueado ? "<b>Contrato nº " + esc(EDIT.codigo) + " (" + situacao(EDIT)[1] + ")</b>: depois de enviado, o texto fica travado. Para alterar, abra o contrato e use \"Voltar para rascunho\" (só antes de todas as assinaturas). Para trocar de pacote após a assinatura, use o termo aditivo."
@@ -762,17 +764,11 @@ function renderPre() {
     if (p.contrato_id && pode("contratos")) acoes += "<button class='b3 sm' data-det='" + p.contrato_id + "'>Abrir contrato</button>";
     return "<tr><td>" + dmy(String(p.created_at).slice(0, 10)) + "</td><td><b>" + esc(p.aluno) + "</b><span class='mini'>" + esc(p.responsavel) + " · " + esc(p.telefone || "") + "</span></td><td>" + (pk ? esc(pk[0]) + "<span class='mini'>" + esc(pk[1]) + "</span>" : "") + "</td><td>" + (h ? esc(h.nome) + "<span class='mini'>" + (DB.ocup[h.id] || 0) + "/" + h.capacidade + " ocupadas</span>" : "<span class='mini'>a definir</span>") + "</td><td><span class='st " + s[0] + "'>" + s[1] + "</span>" + (p.obs ? "<span class='mini'>" + esc(p.obs) + "</span>" : "") + "</td><td>" + acoes + "</td></tr>";
   }).join("") : "<tr><td colspan='6' class='vazio'>Nenhuma pré-matrícula neste filtro. Divulgue o link público de pré-matrícula.</td></tr>";
-  q("#t-conv").innerHTML = DB.conv.length ? DB.conv.map(function (cv) {
-    var pk = PACOTES[cv.pacote_idx], h = horario(cv.horario_id), usado = !!cv.usado_em, venc = !usado && new Date(cv.expira) < new Date();
-    return "<tr><td>" + dmy(String(cv.created_at).slice(0, 10)) + "</td><td>" + esc(cv.nome_ref || "(sem nome)") + "</td><td>" + (pk ? esc(pk[0]) : "responsável escolhe") + (h ? "<span class='mini'>" + esc(h.nome) + "</span>" : "") + "</td>" +
-      "<td>" + (usado ? "<span class='st ok'>Preenchido</span>" : venc ? "<span class='st cz'>Expirado</span>" : "<span class='st ass'>Aguardando</span><span class='mini'>até " + dmy(String(cv.expira).slice(0, 10)) + "</span>") + "</td>" +
-      "<td>" + (usado ? (cv.contrato_id ? "<button class='b3 sm' data-det='" + cv.contrato_id + "'>Abrir contrato</button>" : "") : (!venc ? "<button class='b3 sm' data-cvcop='" + cv.token + "'>Copiar link</button> " : "") + "<button class='b4 sm' data-cvdel='" + cv.id + "'>Excluir</button>") + "</td></tr>";
-  }).join("") : "<tr><td colspan='5' class='vazio'>Nenhum link gerado.</td></tr>";
+
 }
 q("#pre-filtro").onchange = renderPre; q("#pre-busca").oninput = renderPre;
 q("#pre-copiar").onclick = function () { copiar(linkPre()); };
 q("#pre-wa").onclick = function () { wa("", "Olá! As pré-matrículas 2027 do Espaço Pequeno Aprendiz estão abertas. Preencha por este link: " + linkPre()); };
-q("#conv-novo").onclick = novoConvite;
 q("#v-pre").addEventListener("click", async function (e) {
   var b = e.target.closest("button"); if (!b) return;
   try {
@@ -780,8 +776,6 @@ q("#v-pre").addEventListener("click", async function (e) {
     if (b.dataset.pwa) { var p = DB.pre.filter(function (x) { return x.id == b.dataset.pwa; })[0]; return wa(p.telefone, "Olá, " + primeiroNome(p.responsavel) + "! Recebemos a pré-matrícula do(a) " + p.aluno + " no Espaço Pequeno Aprendiz. "); }
     if (b.dataset.pst) { var r = await sb.from("pre_matriculas").update({ status: b.dataset.pst }).eq("id", b.dataset.pid); if (r.error) throw r.error; return recarregar(); }
     if (b.dataset.pconv) return converterPre(b.dataset.pconv);
-    if (b.dataset.cvcop) return copiar(appUrl() + "/matricula?t=" + b.dataset.cvcop);
-    if (b.dataset.cvdel) { if (!confirm("Excluir este link? Ele deixa de funcionar.")) return; var r2 = await sb.from("convites").delete().eq("id", b.dataset.cvdel); if (r2.error) throw r2.error; return recarregar(); }
   } catch (er) { erro(er); }
 });
 function verPre(id) {
@@ -803,25 +797,55 @@ function converterPre(id) {
 }
 function novoConvite() {
   if (!pode("contratos")) return;
-  abrirModal("<h3>Contrato para o responsável preencher</h3><p class='sub'>Os dados da escola (contratada) já vêm fixos no contrato. O responsável preenche os dados dele e da criança, lê o contrato e assina pelo celular, ou aqui mesmo na escola, neste aparelho. O valor segue a tabela do pacote.</p>" +
-    "<div class='g'><div class='full'><label>Para quem (só para seu controle)</label><input id='cv-nome' placeholder='ex.: mãe do João'></div>" +
-    "<div><label>Pacote</label><select id='cv-p'><option value=''>O responsável escolhe</option>" + PACOTES.map(function (p, i) { return "<option value='" + i + "'>" + p[0] + " · " + p[1] + " · R$ " + brl(p[2]) + "/mês</option>"; }).join("") + "</select></div>" +
-    "<div><label>Horário</label><select id='cv-h'><option value=''>O responsável escolhe</option>" + DB.horarios.filter(function (h) { return h.ativo; }).map(function (h) { return "<option value='" + h.id + "'>" + esc(nomeHor(h)) + "</option>"; }).join("") + "</select></div>" +
+  abrirModal("<h3>Nova solicitação de preenchimento</h3><p class='sub'>O contratante preenche os dados dele e do(a) aluno(a) e assina o contrato. Os dados da contratada e os valores da tabela de pacotes já vêm fixos.</p>" +
+    "<div class='g'><div class='full'><label>Identificação interna do contratante</label><input id='cv-nome' placeholder='ex.: Maria, mãe do João'></div>" +
+    "<div><label>Pacote</label><select id='cv-p'><option value=''>Definido pelo contratante</option>" + PACOTES.map(function (p, i) { return "<option value='" + i + "'>" + p[0] + " · " + p[1] + " · R$ " + brl(p[2]) + "/mês</option>"; }).join("") + "</select></div>" +
+    "<div><label>Horário</label><select id='cv-h'><option value=''>Definido pelo contratante</option>" + DB.horarios.filter(function (h) { return h.ativo; }).map(function (h) { return "<option value='" + h.id + "'>" + esc(nomeHor(h)) + "</option>"; }).join("") + "</select></div>" +
     "<div><label>Validade do link</label><select id='cv-d'><option value='3'>3 dias</option><option value='7'>7 dias</option><option value='15' selected>15 dias</option><option value='30'>30 dias</option></select></div>" +
-    "<div><label>WhatsApp do responsável (opcional)</label><input id='cv-tel' data-mask='tel'></div></div>" +
-    "<div class='acoes'><button class='b3' data-fechar>Cancelar</button><button class='b1' id='cv-ok'>Gerar link</button></div><div id='cv-res'></div>", true);
+    "<div><label>WhatsApp do contratante (opcional)</label><input id='cv-tel' data-mask='tel'></div></div>" +
+    "<div class='acoes'><button class='b3' data-fechar>Cancelar</button><button class='b1' id='cv-ok'>Gerar solicitação</button></div><div id='cv-res'></div>", true);
   q("#cv-ok").onclick = async function () {
     try {
       this.disabled = true; var r = await api("convite_criar", { nome_ref: q("#cv-nome").value.trim(), pacote_idx: q("#cv-p").value, horario_id: q("#cv-h").value, dias: +q("#cv-d").value });
-      var url = appUrl() + "/matricula?t=" + r.token, tel = q("#cv-tel").value;
-      q("#cv-res").innerHTML = "<div class='sucesso'>Link criado. Ele só pode ser usado uma vez.</div><div class='code'>" + esc(url) + "</div><div class='acoes'><button class='b3' id='cv-c'>Copiar</button><button class='b5' id='cv-w'>Enviar pelo WhatsApp</button><button class='b1' id='cv-a'>Abrir neste aparelho (preencher na escola)</button></div><p class='sub'>Quando terminar, o contrato aparece em Contratos como \"preenchido pelo responsável\", já aguardando a sua assinatura como contratada.</p>";
+      var url = linkConvite(r.token), tel = q("#cv-tel").value;
+      q("#cv-res").innerHTML = "<div class='sucesso'>Solicitação criada. O link é de uso único.</div><div class='code'>" + esc(url) + "</div><div class='acoes'><button class='b3' id='cv-c'>Copiar</button><button class='b5' id='cv-w'>Enviar pelo WhatsApp</button><button class='b1' id='cv-a'>Abrir neste aparelho</button></div><p class='sub'>Use \"Abrir neste aparelho\" quando o contratante estiver na escola. Ao concluir, o contrato aparece em Contratos aguardando a assinatura da contratada.</p>";
       q("#cv-a").onclick = function () { window.open(url, "_blank"); };
       q("#cv-c").onclick = function () { copiar(url); };
-      q("#cv-w").onclick = function () { wa(tel, "Olá! Segue o link para fazer a matrícula 2027 no Espaço Pequeno Aprendiz: " + url + " . Você preenche seus dados e os da criança, lê o contrato e assina pelo celular. Depois é só pagar a 1ª parcela pelo link que aparece no final."); };
+      q("#cv-w").onclick = function () { wa(tel, textoConvite(url)); };
       recarregar();
     } catch (e) { this.disabled = false; erro(e); }
   };
 }
+
+function sitConv(cv) {
+  if (cv.usado_em) { var c = contrato(cv.contrato_id); return c ? (c.status == "assinado" ? ["ok", "Contrato assinado"] : c.status == "cancelado" ? ["cz", "Contrato cancelado"] : ["ass", "Preenchido, aguardando assinatura"]) : ["ok", "Preenchido"]; }
+  return new Date(cv.expira) < new Date() ? ["cz", "Expirado"] : ["pg", "Aguardando preenchimento"];
+}
+function renderConvites() {
+  var fil = q("#ap-filtro").value;
+  var lista = DB.conv.filter(function (cv) { var u = !!cv.usado_em, x = !u && new Date(cv.expira) < new Date(); return !fil || (fil == "preenchido" ? u : fil == "expirado" ? x : (!u && !x)); });
+  q("#t-conv").innerHTML = lista.length ? lista.map(function (cv) {
+    var pk = PACOTES[cv.pacote_idx], h = horario(cv.horario_id), usado = !!cv.usado_em, venc = !usado && new Date(cv.expira) < new Date(), st = sitConv(cv), c = contrato(cv.contrato_id);
+    return "<tr><td>" + dmy(String(cv.created_at).slice(0, 10)) + "</td><td><b>" + esc(c ? c.responsavel : (cv.nome_ref || "(sem identificação)")) + "</b>" + (c ? "<span class='mini'>Aluno(a): " + esc(c.aluno) + " · nº " + esc(c.codigo) + "</span>" : (cv.nome_ref ? "" : "")) + "</td>" +
+      "<td>" + (pk ? "Pequeno Aprendiz " + esc(pk[0]) : "<span class='mini' style='display:inline'>definido pelo contratante</span>") + (h ? "<span class='mini'>" + esc(nomeHor(h)) + "</span>" : "") + "</td>" +
+      "<td><span class='st " + st[0] + "'>" + st[1] + "</span></td><td>" + (usado ? dmy(String(cv.usado_em).slice(0, 10)) + "<span class='mini'>preenchido</span>" : dmy(String(cv.expira).slice(0, 10))) + "</td>" +
+      "<td style='white-space:nowrap'>" + (usado ? (cv.contrato_id ? "<button class='b3 sm' data-det='" + cv.contrato_id + "'>Abrir contrato</button>" : "") :
+        (!venc ? "<button class='b3 sm' data-cvcop='" + cv.token + "'>Copiar link</button> <button class='b5 sm' data-cvwa='" + cv.token + "'>WhatsApp</button> <button class='b3 sm' data-cvab='" + cv.token + "'>Abrir neste aparelho</button> " : "") + "<button class='b4 sm' data-cvdel='" + cv.id + "'>Excluir</button>") + "</td></tr>";
+  }).join("") : "<tr><td colspan='6' class='vazio'>Nenhuma solicitação. Clique em \"Nova solicitação de preenchimento\".</td></tr>";
+}
+q("#ap-filtro").onchange = renderConvites;
+q("#ap-novo").onclick = novoConvite;
+function linkConvite(t) { return appUrl() + "/matricula?t=" + t; }
+function textoConvite(url) { return "Olá! Segue o link para o preenchimento e a assinatura do contrato de prestação de serviços educacionais 2027 do Espaço Pequeno Aprendiz: " + url + " . Você informa seus dados e os do(a) aluno(a), lê o contrato e assina pelo celular. Ao final, aparece o link para o pagamento da 1ª parcela."; }
+q("#v-autop").addEventListener("click", async function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  try {
+    if (b.dataset.cvcop) return copiar(linkConvite(b.dataset.cvcop));
+    if (b.dataset.cvwa) return wa("", textoConvite(linkConvite(b.dataset.cvwa)));
+    if (b.dataset.cvab) return window.open(linkConvite(b.dataset.cvab), "_blank");
+    if (b.dataset.cvdel) { if (!confirm("Excluir esta solicitação? O link deixa de funcionar.")) return; var r2 = await sb.from("convites").delete().eq("id", b.dataset.cvdel); if (r2.error) throw r2.error; return recarregar(); }
+  } catch (er) { erro(er); }
+});
 
 // ===================== frequência =====================
 var FTAB = "dia", FQ = {};
@@ -1087,7 +1111,5 @@ q("#c-modelo-rest").onclick = async function () {
 };
 
 ligarEmergencia(f);
-q("#esc-aqui").onclick = function () { q("#esc-aqui").classList.add("on"); q("#f").scrollIntoView({ behavior: "smooth" }); };
-q("#esc-link").onclick = novoConvite;
 novoContrato();
 iniciar();

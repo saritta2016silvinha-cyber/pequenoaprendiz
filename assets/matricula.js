@@ -46,11 +46,11 @@
       return "<option value='" + h.id + "'" + (cheio && T ? " disabled" : "") + ">" + txt + (cheio ? " (lotado" + (T ? ")" : ": entra na lista de espera)") : " (" + h.vagas + " vaga" + (h.vagas > 1 ? "s" : "") + ")") + "</option>";
     }).join("");
     if (T) {
-      document.title = "Matrícula e contrato 2027 · Espaço Pequeno Aprendiz";
-      q("#tit").textContent = "Matrícula e contrato 2027";
-      q("#intro-t").textContent = "Matrícula 2027" + (cv && cv.nome_ref ? " · " + cv.nome_ref : "");
-      q("#intro").innerHTML = "Preencha os seus dados e os da criança. No final, você lê o contrato completo, confirma o CPF com um código e assina na tela do celular. Os dados da escola (contratada) já estão preenchidos. Tenha em mãos RG e CPF.";
-      q("#enviar").textContent = "Continuar para ler e assinar o contrato";
+      document.title = "Contrato 2027 · Espaço Pequeno Aprendiz";
+      q("#tit").textContent = "Contrato de prestação de serviços educacionais 2027";
+      q("#intro-t").textContent = "Preenchimento do contrato";
+      q("#intro").innerHTML = "Informe os dados do contratante e do(a) aluno(a). Em seguida, o contrato completo é exibido para leitura e assinatura eletrônica, com confirmação do CPF por código. Os dados da contratada já constam abaixo. Tenha em mãos RG e CPF.";
+      q("#enviar").textContent = "Revisar e assinar o contrato";
       q("#rodape-txt").textContent = "Depois de assinar, aparece o link para pagar a 1ª parcela. O contrato passa a valer com a confirmação desse pagamento (Cláusula Segunda).";
       if (cv && cv.pacote_idx != null) { p.value = cv.pacote_idx; p.disabled = true; }
       if (cv && cv.horario_id) { hsel.value = cv.horario_id; hsel.disabled = true; }

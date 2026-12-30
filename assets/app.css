@@ -193,3 +193,10 @@ label.mesmo input{width:auto}
 .escolha button span{font-size:12.5px;color:var(--cinza)}
 .escolha button.on{border-color:var(--roxo);background:#f7f2fd}
 @media (max-width:700px){.escolha{grid-template-columns:1fr}}
+.etapas{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--borda);border-radius:12px;overflow:hidden}
+.etapas>div{padding:14px 16px;border-left:1px solid var(--borda);background:#fcfbfe}
+.etapas>div:first-child{border-left:0}
+.etapas span{display:inline-flex;width:22px;height:22px;border-radius:6px;background:var(--roxo3);color:#fff;font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-bottom:8px}
+.etapas b{display:block;font-size:13.5px;color:var(--roxo3);margin-bottom:4px}
+.etapas p{margin:0;font-size:12.5px;color:var(--cinza);line-height:1.4}
+@media (max-width:900px){.etapas{grid-template-columns:1fr 1fr}.etapas>div:nth-child(3){border-left:0}.etapas>div:nth-child(n+3){border-top:1px solid var(--borda)}}
