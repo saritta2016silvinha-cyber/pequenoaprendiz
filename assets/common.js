@@ -1,0 +1,104 @@
+// Configuração pública do Supabase (chave publicável: pode ficar no navegador)
+window.SB_URL = "https://rafkfanpbulddcbfqqpj.supabase.co";
+window.SB_KEY = "sb_publishable_thPcNnkJko-3TbeGuyhYuQ_deV5Al5e";
+window.sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+
+async function api(acao, body) {
+  var token = SB_KEY;
+  if (window.sb) { var s = await sb.auth.getSession(); if (s.data && s.data.session) token = s.data.session.access_token; }
+  var r = await fetch(SB_URL + "/functions/v1/api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: SB_KEY, Authorization: "Bearer " + token },
+    body: JSON.stringify(Object.assign({ acao: acao }, body || {}))
+  });
+  var j = await r.json().catch(function () { return {}; });
+  if (!r.ok) throw new Error(j.erro || ("Erro " + r.status));
+  return j;
+}
+
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function dataHora(iso) { if (!iso) return ""; return new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Recife", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " (horário de Brasília)"; }
+function mascCpf(c) { var d = String(c || "").replace(/\D/g, ""); return d.length == 11 ? "***." + d.slice(3, 6) + "." + d.slice(6, 9) + "-**" : ""; }
+function appUrl() { return (window.APP_URL || location.origin).replace(/\/$/, ""); }
+function urlVerificar(codigo) { return appUrl() + "/verificar?c=" + encodeURIComponent(codigo); }
+function qrDataUrl(texto) { var qr = qrcode(0, "M"); qr.addData(texto); qr.make(); return qr.createDataURL(4, 8); }
+var PAPEL = { contratante1: "Contratante 1", contratante2: "Contratante 2", contratada: "Contratada" };
+
+var DOC_CSS = ".hg{display:inline-block;text-indent:0}table.t td p{margin:0!important}" +
+  "p{orphans:2;widows:2}.keep{break-after:avoid;page-break-after:avoid}" +
+  "table.t{border-collapse:collapse;table-layout:fixed;margin:2pt 0 4pt;break-inside:auto}table.t td{border:0.5pt solid #808080;padding:1pt 4pt;vertical-align:middle;word-wrap:break-word;height:15pt}" +
+  "table.t tr{break-inside:avoid}table.sig{border-collapse:collapse;margin-top:4pt}table.sig td{vertical-align:top;padding:0 4pt;break-inside:avoid}.pb{break-after:page}";
+var PRINT_CSS = DOC_CSS + "@page{size:Letter;margin:0.3in 0.55in 0.6in 0.55in}" +
+  "body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.08;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+  "table.page{width:100%;border-collapse:collapse}table.page>thead td{text-align:center;padding-bottom:6pt}table.page>thead img{height:0.66in}" +
+  "table.page>tfoot td{height:0.32in}.rodape{position:fixed;bottom:0;left:0;right:0;text-align:center;font-size:8pt;color:#444;border-top:0.5pt solid #bbb;padding-top:2pt}" +
+  ".man{break-before:page}.man h2{text-align:center;font-size:13pt;margin:0 0 8pt}.man table{width:100%;border-collapse:collapse;margin:6pt 0}" +
+  ".man td{border:0.5pt solid #999;padding:4pt 6pt;vertical-align:top;font-size:10.5pt}.man .ass img{height:58px;max-width:260px}.man .hash{font-family:monospace;font-size:9pt;word-break:break-all}" +
+  ".man .qr{float:right;margin:0 0 6pt 10pt;text-align:center;font-size:8.5pt}.man .qr img{width:120px;height:120px}.man p{font-size:10.5pt;text-align:justify}";
+
+// Página de manifesto das assinaturas (anexada ao final do PDF assinado)
+function manifestoHTML(c, assinaturas) {
+  var url = urlVerificar(c.codigo);
+  var linhas = (assinaturas || []).slice().sort(function (a, b) { return a.assinado_em.localeCompare(b.assinado_em); }).map(function (a) {
+    return "<tr><td style='width:34%'><b>" + esc(PAPEL[a.papel] || a.papel) + "</b><br>" + esc(a.nome) + "<br>CPF: " + esc(mascCpf(a.cpf) || a.cpf || "") +
+      "<br>Data/hora: " + esc(dataHora(a.assinado_em)) + "<br>IP: " + esc(a.ip || "") + "</td><td><span style='font-size:9.5pt'>" + esc(a.metodo) + "</span>" +
+      "<div class='ass'><img src='" + a.imagem + "'></div><span class='hash'>Hash da assinatura: " + esc(a.imagem_hash || "") + "</span></td></tr>";
+  }).join("");
+  return "<div class='man'><div class='qr'><img src='" + qrDataUrl(url) + "'><br>Verifique a autenticidade</div>" +
+    "<h2>MANIFESTO DE ASSINATURAS ELETRÔNICAS</h2>" +
+    "<p><b>Documento:</b> Contrato de Prestação de Serviços Educacionais · Reforço Escolar (Pacote Anual 2027)<br><b>Aluno(a):</b> " + esc(c.aluno || "") +
+    "<br><b>Código de verificação:</b> " + esc(c.codigo) + "<br><b>Situação:</b> " + (c.status == "assinado" ? "Assinado por todas as partes em " + esc(dataHora(c.assinado_em)) : "Assinatura em andamento") + "</p>" +
+    "<p class='hash'><b>Hash SHA-256 do documento:</b> " + esc(c.documento_hash || "") + "<br><b>Hash SHA-256 do conjunto assinado:</b> " + esc(c.hash_final || "(gerado ao final das assinaturas)") + "</p>" +
+    "<table>" + linhas + "</table>" +
+    "<p>As partes declararam aceitar esta forma de assinatura eletrônica como válida e eficaz (art. 10, § 2º, da Medida Provisória nº 2.200-2/2001 e Lei nº 14.063/2020). " +
+    "Cada assinatura foi vinculada ao hash SHA-256 do documento acima; qualquer alteração no texto gera um hash diferente. " +
+    "Para conferir, acesse " + esc(url) + " ou leia o QR code e compare os códigos.</p></div>";
+}
+
+function documentoHTML(corpo, opcoes) {
+  opcoes = opcoes || {};
+  var rod = opcoes.codigo ? "<div class='rodape'>Contrato nº " + esc(opcoes.codigo) + " · documento assinado eletronicamente · verifique em " + esc(urlVerificar(opcoes.codigo)) + "</div>" : "";
+  return "<!DOCTYPE html><html lang='pt-BR'><head><meta charset='utf-8'><title>" + esc(opcoes.titulo || "Contrato") + "</title><style>" + PRINT_CSS + "</style></head><body>" + rod +
+    "<table class='page'><thead><tr><td><img src='" + MODELO.logo + "'></td></tr></thead>" + (rod ? "<tfoot><tr><td></td></tr></tfoot>" : "") +
+    "<tbody><tr><td>" + corpo + (opcoes.manifesto || "") + "</td></tr></tbody></table></body></html>";
+}
+
+function imprimir(html, titulo) {
+  var old = document.getElementById("printfr"); if (old) old.remove();
+  var fr = document.createElement("iframe"); fr.id = "printfr"; fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  document.body.appendChild(fr);
+  var d = fr.contentWindow.document; d.open(); d.write(html); d.close();
+  var go = function () { var t = document.title; document.title = titulo || t; fr.contentWindow.focus(); fr.contentWindow.print(); document.title = t; };
+  var imgs = [].slice.call(d.images), n = imgs.filter(function (i) { return !i.complete; }).length;
+  if (!n) setTimeout(go, 300); else imgs.forEach(function (i) { if (!i.complete) i.onload = i.onerror = function () { if (--n <= 0) setTimeout(go, 200); }; });
+}
+
+function toast(t, ms) {
+  var m = document.getElementById("msg"); if (!m) { alert(t); return; }
+  m.textContent = t; m.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(function () { m.style.display = "none"; }, ms || 4500);
+}
+
+// Quadro de assinatura em canvas (dedo, caneta ou mouse)
+function assinaturaPad(canvas) {
+  var ctx = canvas.getContext("2d"), des = false, vazio = true, last = null;
+  function ajustar() {
+    var r = canvas.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+    canvas.width = r.width * k; canvas.height = r.height * k; ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#10106b"; vazio = true;
+  }
+  function pos(e) { var r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  canvas.addEventListener("pointerdown", function (e) { des = true; last = pos(e); canvas.setPointerCapture(e.pointerId); e.preventDefault(); });
+  canvas.addEventListener("pointermove", function (e) { if (!des) return; var p = pos(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; vazio = false; e.preventDefault(); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) { canvas.addEventListener(ev, function () { des = false; }); });
+  canvas.style.touchAction = "none";
+  setTimeout(ajustar, 50); window.addEventListener("resize", function () { if (vazio) ajustar(); });
+  return {
+    limpar: function () { ajustar(); },
+    vazio: function () { return vazio; },
+    png: function () {
+      var c2 = document.createElement("canvas"); c2.width = canvas.width; c2.height = canvas.height;
+      var x = c2.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c2.width, c2.height); x.drawImage(canvas, 0, 0);
+      return c2.toDataURL("image/png");
+    }
+  };
+}

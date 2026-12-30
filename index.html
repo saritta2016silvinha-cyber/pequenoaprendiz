@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Painel · Espaço Pequeno Aprendiz</title>
+<link rel="icon" href="/assets/logo.png">
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<header class="top">
+  <img src="/assets/logo.png" alt="Pequeno Aprendiz">
+  <div><h1>Contratos 2027 · Espaço Pequeno Aprendiz</h1><p id="quem">Acesso restrito</p></div>
+  <nav class="tabs" id="nav" style="display:none">
+    <button type="button" data-view="painel" class="on">Painel</button>
+    <button type="button" data-view="contratos">Contratos</button>
+    <button type="button" data-view="novo">Novo contrato</button>
+    <button type="button" data-view="pagamentos">Pagamentos</button>
+    <button type="button" data-view="config">Configurações</button>
+    <button type="button" id="sair" class="b3">Sair</button>
+  </nav>
+</header>
+
+<!-- LOGIN -->
+<main id="v-login">
+  <section class="login" id="box-login">
+    <h2>Entrar</h2>
+    <form id="f-login">
+      <div style="margin-bottom:10px"><label>E-mail</label><input type="email" id="l-email" required autocomplete="username"></div>
+      <div style="margin-bottom:14px"><label>Senha</label><input type="password" id="l-senha" required autocomplete="current-password"></div>
+      <button class="b1" type="submit" style="width:100%">Entrar</button>
+    </form>
+  </section>
+  <section class="login" id="box-primeiro" style="display:none">
+    <h2>Primeiro acesso</h2>
+    <p class="sub">Crie o usuário administrador. Esta tela só aparece uma vez.</p>
+    <form id="f-primeiro">
+      <div style="margin-bottom:10px"><label>Nome</label><input id="p-nome" required></div>
+      <div style="margin-bottom:10px"><label>E-mail</label><input type="email" id="p-email" required></div>
+      <div style="margin-bottom:14px"><label>Senha (mínimo 8 caracteres)</label><input type="password" id="p-senha" minlength="8" required autocomplete="new-password"></div>
+      <button class="b1" type="submit" style="width:100%">Criar acesso</button>
+    </form>
+  </section>
+</main>
+
+<!-- PAINEL -->
+<main id="v-painel" style="display:none">
+  <div class="cards" id="cards"></div>
+  <div class="cols">
+    <section><h2>Parcelas em atraso</h2><ul class="lista" id="l-atraso"></ul></section>
+    <section><h2>Vencem nos próximos 7 dias</h2><ul class="lista" id="l-vencer"></ul></section>
+    <section><h2>Aguardando assinatura</h2><ul class="lista" id="l-assinar"></ul></section>
+    <section><h2>Atenção: 1ª parcela não paga (item 2.4)</h2><p class="sub">Contratos assinados há mais de 5 dias sem a 1ª parcela paga ficam sem efeito.</p><ul class="lista" id="l-prazo"></ul></section>
+  </div>
+</main>
+
+<!-- CONTRATOS -->
+<main id="v-contratos" style="display:none">
+  <div class="tools">
+    <input id="busca" placeholder="Buscar aluno ou responsável">
+    <select id="filtro"><option value="">Todos (menos cancelados)</option><option value="rascunho">Rascunho</option><option value="enviado">Aguardando assinatura</option><option value="assinado">Assinados</option><option value="cancelado">Cancelados</option></select>
+    <button type="button" class="b1" data-ir="novo">+ Novo contrato</button>
+    <button type="button" class="b2" id="b-lista">Lista de responsáveis (PDF)</button>
+    <button type="button" class="b3" id="b-lista-branco">Lista em branco (PDF)</button>
+    <button type="button" class="b3" id="b-csv">Exportar planilha (CSV)</button>
+  </div>
+  <div class="tw"><table class="ctl"><thead><tr>
+    <th>Aluno(a) / responsável</th><th>Pacote</th><th>Situação</th><th>Assinaturas</th><th>1ª parcela</th>
+    <th>Anexos I a III</th><th>Via entregue</th><th>Observações</th><th></th></tr></thead><tbody id="t-contratos"></tbody></table></div>
+</main>
+
+<!-- NOVO CONTRATO -->
+<main id="v-novo" style="display:none">
+  <div id="aviso-edicao" class="resumo" style="display:none;margin:0 0 12px"></div>
+  <form id="f" autocomplete="off">
+
+<section><h2><span class="n">1</span>Contratante 1 (responsável financeiro)</h2>
+<div class="g">
+  <div class="full"><label>Nome completo</label><input name="c1_nome"></div>
+  <div><label>Nacionalidade</label><input name="c1_nac" value="brasileira"></div>
+  <div><label>Estado civil</label><select name="c1_civil"><option></option><option>solteira</option><option>solteiro</option><option>casada</option><option>casado</option><option>divorciada</option><option>divorciado</option><option>viúva</option><option>viúvo</option><option>em união estável</option></select></div>
+  <div><label>Profissão</label><input name="c1_prof"></div>
+  <div><label>RG</label><input name="c1_rg"></div>
+  <div><label>Órgão emissor/UF</label><input name="c1_org" placeholder="SDS/PE"></div>
+  <div><label>CPF</label><input name="c1_cpf" data-mask="cpf"></div>
+  <div><label>Telefone / WhatsApp</label><input name="c1_tel" data-mask="tel"></div>
+  <div><label>E-mail</label><input name="c1_email" type="email"></div>
+  <div class="full"><label>Endereço (rua, nº, bairro/sítio)</label><input name="c1_end"></div>
+  <div><label>CEP</label><input name="c1_cep" data-mask="cep" value="56670-000"></div>
+  <div><label>Cidade/UF</label><input name="c1_cid" value="Betânia/PE"></div>
+  <div><label>Vínculo com o(a) aluno(a)</label><select name="c1_vinc"><option></option><option value="mae">mãe</option><option value="pai">pai</option><option value="tutor">tutor(a)</option><option value="guard">guardião(ã)</option><option value="outro">outro</option></select></div>
+  <div><label>Se outro, qual?</label><input name="c1_vinc_outro" placeholder="ex.: avó"></div>
+</div>
+<details><summary>Adicionar Contratante 2 (segundo responsável financeiro, opcional)</summary>
+<div class="g" style="margin-top:10px">
+  <div class="full"><label>Nome completo</label><input name="c2_nome"></div>
+  <div><label>Nacionalidade</label><input name="c2_nac"></div>
+  <div><label>Estado civil</label><select name="c2_civil"><option></option><option>solteira</option><option>solteiro</option><option>casada</option><option>casado</option><option>divorciada</option><option>divorciado</option><option>viúva</option><option>viúvo</option><option>em união estável</option></select></div>
+  <div><label>Profissão</label><input name="c2_prof"></div>
+  <div><label>RG</label><input name="c2_rg"></div>
+  <div><label>Órgão emissor/UF</label><input name="c2_org"></div>
+  <div><label>CPF</label><input name="c2_cpf" data-mask="cpf"></div>
+  <div><label>Telefone / WhatsApp</label><input name="c2_tel" data-mask="tel"></div>
+  <div><label>E-mail</label><input name="c2_email" type="email"></div>
+  <div class="full"><label>Endereço</label><input name="c2_end"></div>
+  <div><label>CEP</label><input name="c2_cep" data-mask="cep"></div>
+  <div><label>Cidade/UF</label><input name="c2_cid"></div>
+  <div><label>Vínculo com o(a) aluno(a)</label><select name="c2_vinc"><option></option><option value="mae">mãe</option><option value="pai">pai</option><option value="tutor">tutor(a)</option><option value="guard">guardião(ã)</option><option value="outro">outro</option></select></div>
+  <div><label>Se outro, qual?</label><input name="c2_vinc_outro"></div>
+</div></details>
+</section>
+
+<section><h2><span class="n">2</span>Aluno(a)</h2>
+<div class="g">
+  <div class="full"><label>Nome completo do(a) aluno(a)</label><input name="al_nome"></div>
+  <div><label>Data de nascimento</label><input name="al_nasc" type="date"></div>
+  <div><label>Ano escolar em 2027</label><input name="al_ano" placeholder="ex.: 3º ano"></div>
+  <div><label>Escola regular</label><input name="al_escola"></div>
+  <div><label>Turno na escola regular</label><select name="al_turno"><option></option><option>manhã</option><option>tarde</option><option>integral</option></select></div>
+</div>
+</section>
+
+<section><h2><span class="n">3</span>Pacote e pagamento</h2>
+<div class="g">
+  <div><label>Pacote</label><select name="pacote" id="pacote"><option value="">Selecione</option></select></div>
+  <div><label>Forma de pagamento</label><select name="forma" id="forma"><option value="parc">Parcelado</option><option value="vista">À vista</option></select></div>
+  <div><label>Valor total (R$)</label><input name="vtotal" id="vtotal" inputmode="decimal" placeholder="preenchido pelo pacote"></div>
+  <div class="pv"><label>Data do pagamento à vista</label><input name="dt_vista" type="date"></div>
+  <div class="pp"><label>Nº de parcelas</label><select name="nparc" id="nparc"></select></div>
+  <div class="pp"><label>Dia do vencimento</label><select name="diavenc" id="diavenc"></select></div>
+  <div class="pp"><label>Mês da 1ª parcela</label><select name="mes_ini" id="mes_ini"></select></div>
+</div>
+<div class="resumo" id="resumo">Selecione o pacote.</div>
+</section>
+
+<section><h2><span class="n">4</span>Anexos (imagem, saúde, autorizados e saída)</h2>
+<p class="sub">O responsável legal assina os três anexos.</p>
+<div class="g">
+  <div class="full chk"><label><input type="checkbox" id="rl_mesmo" checked>O responsável legal é o Contratante 1</label></div>
+  <div class="rl"><label>Nome do responsável legal</label><input name="rl_nome"></div>
+  <div class="rl"><label>CPF</label><input name="rl_cpf" data-mask="cpf"></div>
+  <div class="rl"><label>Vínculo</label><select name="rl_vinc"><option></option><option value="mae">mãe</option><option value="pai">pai</option><option value="tutor">tutor(a)</option><option value="guard">guardião(ã)</option></select></div>
+  <div><label>Uso de imagem (Anexo I)</label><select name="img"><option value="">Deixar para marcar à mão</option><option value="sim">Autorizo</option><option value="nao">Não autorizo</option></select></div>
+  <div><label>Saída desacompanhada (Anexo III)</label><select name="saida"><option value="">Deixar para marcar à mão</option><option value="nao">Não autorizo</option><option value="sim">Autorizo</option></select></div>
+</div>
+<details><summary>Ficha de saúde (Anexo II)</summary>
+<div class="chk" style="margin-top:10px"><label><input type="checkbox" id="s_saudavel">Criança saudável: sem alergias, restrições alimentares, medicamentos de uso contínuo ou condições que exijam cuidado</label></div>
+<div class="g" style="margin-top:10px">
+  <div><label>Alergias</label><input name="s_alerg" class="sau"></div>
+  <div><label>Restrições alimentares</label><input name="s_restr" class="sau"></div>
+  <div><label>Medicamentos de uso contínuo</label><input name="s_medc" class="sau"></div>
+  <div><label>Condições que exijam cuidado</label><input name="s_cond" class="sau"></div>
+  <div><label>Plano de saúde / nº</label><input name="s_plano"></div>
+  <div><label>Contato de emergência 1 (nome, vínculo, telefone)</label><input name="s_emerg1"></div>
+  <div><label>Contato de emergência 2</label><input name="s_emerg2"></div>
+</div>
+<p class="sub" style="margin-top:12px">Medicamento durante a aula (com receita):</p>
+<div class="g c3">
+  <div><label>Medicamento 1</label><input name="m1_nome"></div><div><label>Dose</label><input name="m1_dose"></div><div><label>Horário</label><input name="m1_hora"></div><div><label>Período</label><input name="m1_per"></div>
+  <div><label>Medicamento 2</label><input name="m2_nome"></div><div><label>Dose</label><input name="m2_dose"></div><div><label>Horário</label><input name="m2_hora"></div><div><label>Período</label><input name="m2_per"></div>
+</div></details>
+<details><summary>Pessoas autorizadas a buscar (Anexo III)</summary>
+<div class="g c3" style="margin-top:10px">
+  <div><label>Nome 1</label><input name="au1_nome"></div><div><label>Documento</label><input name="au1_doc"></div><div><label>Vínculo</label><input name="au1_vinc"></div><div><label>Telefone</label><input name="au1_tel" data-mask="tel"></div>
+  <div><label>Nome 2</label><input name="au2_nome"></div><div><label>Documento</label><input name="au2_doc"></div><div><label>Vínculo</label><input name="au2_vinc"></div><div><label>Telefone</label><input name="au2_tel" data-mask="tel"></div>
+  <div><label>Nome 3</label><input name="au3_nome"></div><div><label>Documento</label><input name="au3_doc"></div><div><label>Vínculo</label><input name="au3_vinc"></div><div><label>Telefone</label><input name="au3_tel" data-mask="tel"></div>
+</div></details>
+</section>
+
+<section><h2><span class="n">5</span>Assinatura</h2>
+<div class="g">
+  <div><label>Data da assinatura</label><input name="dt_ass" type="date" id="dt_ass"></div>
+  <div><label>Testemunha 1 (nome)</label><input name="t1_nome"></div>
+  <div><label>CPF</label><input name="t1_cpf" data-mask="cpf"></div>
+  <div></div>
+  <div><label>Testemunha 2 (nome)</label><input name="t2_nome"></div>
+  <div><label>CPF</label><input name="t2_cpf" data-mask="cpf"></div>
+</div>
+</section>
+</form>
+</main>
+
+<!-- PAGAMENTOS -->
+<main id="v-pagamentos" style="display:none">
+  <div class="cards" id="cards-pg"></div>
+  <div class="tools">
+    <select id="pg-filtro"><option value="atraso">Em atraso</option><option value="7d">Vencem em 7 dias</option><option value="pendente">Todas pendentes</option><option value="pago">Pagas</option><option value="">Todas</option></select>
+    <select id="pg-mes"><option value="">Todos os meses</option></select>
+    <input id="pg-busca" placeholder="Buscar aluno ou responsável">
+    <button type="button" class="b3" id="pg-sync">Atualizar pagamentos do Asaas</button>
+  </div>
+  <div class="tw"><table class="ctl"><thead><tr><th>Vencimento</th><th>Aluno(a) / responsável</th><th>Parcela</th><th>Valor</th><th>Situação</th><th>Pagamento</th><th></th></tr></thead><tbody id="t-parcelas"></tbody></table></div>
+</main>
+
+<!-- CONFIGURAÇÕES -->
+<main id="v-config" style="display:none">
+  <section><h2>Asaas (cobranças)</h2>
+    <div class="g">
+      <div><label>Ambiente</label><select id="c-asaas-env"><option value="sandbox">Sandbox (testes)</option><option value="producao">Produção (cobranças reais)</option></select></div>
+      <div><label>Chave da API do Asaas <span id="c-asaas-ok"></span></label><input id="c-asaas-key" type="password" placeholder="cole aqui para salvar ou trocar" autocomplete="off"></div>
+    </div>
+    <p class="sub" style="margin-top:12px">Para o pagamento baixar sozinho, cadastre no Asaas (Integrações, Webhooks) este endereço e este token de autenticação, marcando os eventos de cobrança:</p>
+    <div class="g"><div><label>URL do webhook</label><div class="code" id="c-wh-url"></div></div><div><label>Token de autenticação</label><div class="code" id="c-wh-token"></div></div></div>
+  </section>
+  <section><h2>E-mail para os códigos de assinatura (Gmail)</h2>
+    <div class="g">
+      <div><label>E-mail do Gmail</label><input id="c-smtp-user" placeholder="equipe.pequenoaprendiz@gmail.com"></div>
+      <div><label>Senha de app do Gmail <span id="c-smtp-ok"></span></label><input id="c-smtp-pass" type="password" placeholder="16 letras, sem espaços" autocomplete="off"></div>
+      <div><label>Nome do remetente</label><input id="c-smtp-nome"></div>
+    </div>
+    <p class="sub" style="margin-top:10px">A senha de app é criada em myaccount.google.com, em Segurança, Senhas de app (a verificação em duas etapas precisa estar ativa). Sem ela, o código aparece no painel para você enviar pelo WhatsApp.</p>
+    <button type="button" class="b3 sm" id="c-smtp-teste">Enviar e-mail de teste</button>
+  </section>
+  <section><h2>Dados gerais</h2>
+    <div class="g">
+      <div><label>Endereço do sistema (link enviado aos responsáveis)</label><input id="c-app-url" placeholder="https://seu-projeto.vercel.app"></div>
+      <div><label>Nome da contratada (assinatura)</label><input id="c-ct-nome"></div>
+      <div><label>CPF da contratada</label><input id="c-ct-cpf" data-mask="cpf"></div>
+    </div>
+  </section>
+  <div class="acoes"><button type="button" class="b1" id="c-salvar">Salvar configurações</button></div>
+  <section><h2>Usuários do painel</h2>
+    <div class="g">
+      <div><label>Nome</label><input id="u-nome"></div><div><label>E-mail</label><input id="u-email" type="email"></div>
+      <div><label>Senha inicial (mín. 8)</label><input id="u-senha" type="password" autocomplete="new-password"></div>
+    </div>
+    <div class="acoes"><button type="button" class="b3" id="u-add">Adicionar usuário</button></div>
+  </section>
+</main>
+
+<div class="bar" id="bar" style="display:none">
+  <button class="b3" id="bn-limpar" type="button">Limpar</button>
+  <button class="b3" id="bw" type="button">Word (.docx)</button>
+  <button class="b3" id="bp" type="button">Visualizar / PDF</button>
+  <button class="b1" id="bs" type="button">Salvar rascunho</button>
+  <button class="b2" id="be" type="button">Salvar e enviar para assinatura</button>
+</div>
+
+<div class="modal" id="modal"><div class="box" id="modal-box"></div></div>
+<div id="msg"></div>
+
+<script src="/vendor/supabase.js"></script>
+<script src="/vendor/jszip.min.js"></script>
+<script src="/vendor/qrcode.js"></script>
+<script src="/assets/modelo.js"></script>
+<script src="/assets/common.js"></script>
+<script src="/assets/painel.js"></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verificar documento · Espaço Pequeno Aprendiz</title>
+<link rel="icon" href="/assets/logo.png">
+<link rel="stylesheet" href="/assets/app.css">
+<style>main{max-width:820px}.selo{font-size:20px;font-weight:bold;padding:12px 14px;border-radius:10px;margin-bottom:12px}.selo.ok{background:#dcf3e4;color:#1e6b3d}.selo.no{background:#fde0e0;color:#a11}.selo.pg{background:#fff3cd;color:#7a5600}</style>
+</head>
+<body>
+<header class="top"><img src="/assets/logo.png" alt="Pequeno Aprendiz"><div><h1>Verificação de autenticidade</h1><p>Documentos assinados eletronicamente · Espaço Pequeno Aprendiz</p></div></header>
+<main>
+  <section>
+    <h2>Código de verificação</h2>
+    <div class="tools"><input id="cod" placeholder="Ex.: 3F9A1C0B2D" style="text-transform:uppercase"><button class="b1" id="b-ver" type="button">Verificar</button></div>
+    <p class="sub">O código está no rodapé de cada página e no manifesto de assinaturas, ao lado do QR code.</p>
+  </section>
+  <section id="res" style="display:none"></section>
+</main>
+<div id="msg"></div>
+<script src="/assets/common.js"></script>
+<script>
+(function(){
+  var q=function(s){return document.querySelector(s);};
+  async function verificar(){
+    var cod=q("#cod").value.trim().toUpperCase(); if(!cod) return;
+    history.replaceState(null,"","?c="+encodeURIComponent(cod));
+    var box=q("#res"); box.style.display="block"; box.innerHTML="<p>Verificando...</p>";
+    try{
+      var r=await api("verificar",{codigo:cod});
+      var selo = !r.integro ? "<div class='selo no'>&#10007; Documento com divergência: o conteúdo não confere com o registro original.</div>"
+        : r.status=="assinado" ? "<div class='selo ok'>&#10004; Documento autêntico e íntegro, assinado por todas as partes.</div>"
+        : r.status=="cancelado" ? "<div class='selo no'>Este contrato foi cancelado.</div>"
+        : "<div class='selo pg'>Documento autêntico, com assinatura em andamento.</div>";
+      var nome=String(r.aluno||"").split(/\s+/).filter(Boolean); var ini=nome.length?nome[0]+" "+nome.slice(1).map(function(p){return p.length>3?p[0]+".":"";}).join(" "):"";
+      box.innerHTML=selo+"<h2>Contrato nº "+esc(r.codigo)+"</h2>"+
+        "<p>Contrato de Prestação de Serviços Educacionais · Reforço Escolar (Pacote Anual 2027)<br>Aluno(a): "+esc(ini)+"<br>"+
+        (r.assinado_em?"Concluído em "+esc(dataHora(r.assinado_em)):"Pendentes: "+esc((r.pendentes||[]).map(function(p){return PAPEL[p];}).join(", ")))+"</p>"+
+        "<h2>Assinaturas</h2><ul class='lista'>"+r.assinaturas.map(function(a){ return "<li><span><b>"+esc(PAPEL[a.papel])+"</b> · "+esc(a.nome)+" · CPF "+esc(a.cpf)+"<span class='mini'>"+esc(a.metodo)+" · IP "+esc(a.ip)+"</span></span><span class='ok-txt'>"+esc(dataHora(a.assinado_em))+"</span></li>"; }).join("")+"</ul>"+
+        "<h2>Códigos de integridade (SHA-256)</h2><p class='sub'>Compare com os códigos impressos no manifesto do seu documento. Se forem iguais, o texto não foi alterado.</p>"+
+        "<div class='code'>Documento: "+esc(r.documento_hash||"")+"</div><div class='code' style='margin-top:6px'>Conjunto assinado: "+esc(r.hash_final||"(gerado ao final)")+"</div>"+
+        "<div class='tools' style='margin-top:12px'><input id='cmp' placeholder='Cole aqui o hash impresso no seu documento' style='flex:1'><button class='b3' id='b-cmp' type='button'>Comparar</button></div><div id='cmp-r'></div>";
+      q("#b-cmp").onclick=function(){ var h=q("#cmp").value.trim().toLowerCase(); q("#cmp-r").innerHTML = !h?"" : (h==r.documento_hash||h==r.hash_final) ? "<p class='ok-txt'>Confere: o código é igual ao registrado.</p>" : "<p class='erro-txt'>Não confere com este contrato.</p>"; };
+    }catch(e){ box.innerHTML="<p class='erro-txt'>"+esc(e.message)+"</p>"; }
+  }
+  q("#b-ver").onclick=verificar; q("#cod").addEventListener("keydown",function(e){ if(e.key=="Enter") verificar(); });
+  var c=new URLSearchParams(location.search).get("c"); if(c){ q("#cod").value=c; verificar(); }
+})();
+</script>
+</body>
+</html>

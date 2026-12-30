@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Assinar contrato · Espaço Pequeno Aprendiz</title>
+<link rel="icon" href="/assets/logo.png">
+<link rel="stylesheet" href="/assets/app.css">
+<style>main{max-width:860px} .passo{display:none} .passo.on{display:block} #doc .hg{display:inline-block;text-indent:0} #doc table{border-collapse:collapse;max-width:100%} #doc table.t td{border:1px solid #999;padding:2px 5px} #doc table.t td p{margin:0!important}</style>
+</head>
+<body>
+<header class="top"><img src="/assets/logo.png" alt="Pequeno Aprendiz"><div><h1>Assinatura do contrato</h1><p>Espaço Pequeno Aprendiz · Pacote Anual 2027</p></div></header>
+<main>
+  <section id="carregando"><p>Carregando o contrato...</p></section>
+  <section id="falha" style="display:none"><h2>Não foi possível abrir</h2><p id="falha-txt"></p></section>
+
+  <div id="conteudo" style="display:none">
+    <section>
+      <h2>Contrato nº <span id="codigo"></span></h2>
+      <p class="sub">Aluno(a): <b id="aluno"></b></p>
+      <ul class="lista" id="sigs"></ul>
+    </section>
+
+    <section id="p-ler" class="passo on">
+      <h2><span class="n">1</span>Leia o contrato</h2>
+      <p class="sub">Leia com atenção, especialmente as cláusulas em negrito. Role até o final para continuar.</p>
+      <div class="doc" id="doc"></div>
+      <div class="acoes"><button class="b3 sm" id="b-imprimir" type="button">Baixar / imprimir para ler com calma</button></div>
+    </section>
+
+    <section id="p-ident" class="passo">
+      <h2><span class="n">2</span>Confirme sua identidade</h2>
+      <div class="g">
+        <div id="quem-box"><label>Quem está assinando?</label><select id="papel"></select></div>
+        <div><label>Seu CPF</label><input id="cpf" data-mask="cpf" inputmode="numeric" placeholder="000.000.000-00"></div>
+      </div>
+      <div class="acoes"><button class="b1" id="b-codigo" type="button">Receber código</button></div>
+      <div id="codigo-info" class="resumo" style="display:none"></div>
+      <div id="codigo-box" style="display:none;margin-top:10px"><label>Código de 6 números</label><input id="otp" inputmode="numeric" maxlength="6" style="max-width:200px;font-size:20px;letter-spacing:4px"></div>
+    </section>
+
+    <section id="p-assinar" class="passo">
+      <h2><span class="n">3</span>Assine</h2>
+      <p class="sub">Desenhe sua assinatura no quadro abaixo, com o dedo ou o mouse.</p>
+      <canvas class="pad" id="pad"></canvas>
+      <div class="acoes"><button class="b3 sm" id="b-limpar" type="button">Limpar</button></div>
+      <div class="chk" style="margin:8px 0 12px"><label style="align-items:flex-start"><input type="checkbox" id="aceite" style="margin-top:3px">
+        <span>Declaro que li e compreendi todas as cláusulas deste contrato e dos seus anexos, especialmente as redigidas em destaque, que as informações são verdadeiras e que aceito assinar eletronicamente, reconhecendo esta forma de assinatura como válida e eficaz (art. 10, § 2º, da MP nº 2.200-2/2001 e Lei nº 14.063/2020).</span></label></div>
+      <button class="b2" id="b-assinar" type="button" style="width:100%">Assinar contrato</button>
+      <p class="sub" style="margin-top:10px">Ao assinar, ficam registrados a data, a hora, o endereço IP e o aparelho usado, junto com o código de verificação do documento.</p>
+    </section>
+
+    <section id="p-fim" class="passo">
+      <h2>Assinatura registrada</h2>
+      <p id="fim-txt"></p>
+      <div class="acoes"><button class="b1" id="b-copia" type="button">Baixar minha cópia (PDF)</button><a class="b3" id="b-verif" style="padding:10px 16px;border-radius:9px;text-decoration:none;font-weight:bold" target="_blank">Verificar autenticidade</a></div>
+    </section>
+  </div>
+</main>
+<div id="msg"></div>
+<script src="/vendor/qrcode.js"></script>
+<script src="/assets/modelo.js"></script>
+<script src="/assets/common.js"></script>
+<script src="/assets/assinar.js"></script>
+</body>
+</html>
