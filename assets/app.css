@@ -16,9 +16,12 @@ main{max-width:1180px;margin:0 auto;padding:18px 16px 110px}
 /* ===== layout do painel ===== */
 .layout{display:flex;min-height:100vh}
 .side{width:248px;flex:0 0 248px;background:linear-gradient(180deg,#4a2176 0%,#341557 100%);color:#efe7fb;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:30}
-.side .marca{background:#fff;margin:0;padding:12px 16px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;border-bottom:1px solid #e9e1f5}
-.side .marca img{width:92px;height:auto;display:block}
-.side .marca span{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#7a6c91;font-weight:700}
+.side .marca{margin:14px 12px 6px;padding:14px 12px;border-radius:16px;background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;gap:12px}
+.side .marca .lg{width:56px;height:56px;flex:0 0 56px;border-radius:14px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.side .marca .lg img{width:48px;height:48px;object-fit:contain}
+.side .marca small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#f4c96a;font-weight:700}
+.side .marca b{display:block;font-size:16px;color:#fff;line-height:1.1;letter-spacing:.01em}
+.side .marca span{display:block;font-size:11.5px;color:#cbb8ea;margin-top:3px}
 .side nav{flex:1;overflow:auto;padding:12px 10px}
 .side nav .grupo{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#a993cf;padding:12px 10px 5px}
 .side nav button{display:flex;align-items:center;gap:11px;width:100%;background:transparent;color:#e6dcf6;border:0;border-radius:10px;padding:9px 11px;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
