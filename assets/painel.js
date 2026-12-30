@@ -55,7 +55,7 @@ var VIEWS = [
   ["painel", "Painel", "home", null, "Visão geral"],
   ["contratos", "Contratos", "doc", "contratos", "Contratos"],
   ["novo", "Novo contrato", "novo", "contratos", "Contratos"],
-  ["autop", "Preenchimento pelo contratante", "link", "contratos", "Contratos"],
+  ["autop", "Link de contrato", "link", "contratos", "Contratos"],
   ["pre", "Pré-matrículas", "pre", "prematriculas", "Captação"],
   ["freq", "Frequência", "freq", "frequencia", "Pedagógico"],
   ["hor", "Horários e vagas", "hor", "*vagas", "Pedagógico"],
@@ -65,7 +65,7 @@ var VIEWS = [
   ["usu", "Usuários", "usu", "admin", "Sistema"],
   ["config", "Configurações", "cfg", "admin", "Sistema"],
   ["aud", "Auditoria", "aud", "admin", "Sistema"]];
-var SUBT = { painel: "Resumo da escola em tempo real", pre: "Pedidos de vaga recebidos pelo link público", autop: "Contratos preenchidos e assinados pelo próprio contratante", contratos: "Controle dos contratos, assinaturas e entregas",
+var SUBT = { painel: "Resumo da escola em tempo real", pre: "Pedidos de vaga recebidos pelo link público", autop: "Envie o link para o responsável preencher e assinar o contrato", contratos: "Controle dos contratos, assinaturas e entregas",
   novo: "Preencha os dados do contrato", freq: "Chamada diária e relatório mensal (item 3.6)", hor: "Turmas, capacidade e lista de espera",
   pag: "Parcelas, baixas e lembretes", fin: "Previsto, recebido, inadimplência e previsão de caixa", usu: "Acessos e permissões", config: "Integrações e dados gerais", desp: "Saídas do caixa por categoria", aud: "Quem alterou o quê, quando e de qual aparelho" };
 function podeView(x) { var p = x[3]; if (!p) return true; if (p == "super") return ME.papel == "superadmin"; if (p == "admin") return ME.full; if (p == "*vagas") return pode("vagas") || pode("contratos") || pode("frequencia"); if (p == "*portal") return pode("comunicacao") || pode("contratos"); return pode(p); }
@@ -256,7 +256,7 @@ function renderPainel() {
   q("#sec-grafico").hidden = !pode("financeiro");
   if (pode("financeiro")) { var m = mensal(); q("#grafico").innerHTML = graficoSVG(m); q("#graf-tot").textContent = "Previsto R$ " + brl(m.reduce(function (s, x) { return s + x.prev; }, 0)); }
   var at = [];
-  if (pode("contratos")) at.push(["novo", "Novo contrato", "data-ir='novo'"], ["link", "Preenchimento pelo contratante", "data-ir='autop'"]);
+  if (pode("contratos")) at.push(["novo", "Novo contrato", "data-ir='novo'"], ["link", "Link de contrato", "data-ir='autop'"]);
   if (pode("frequencia")) at.push(["freq", "Fazer a chamada", "data-ir='freq'"]);
   if (pode("financeiro")) at.push(["pag", "Parcelas em atraso", "data-ir='pag'"], ["fin", "Relatório financeiro", "data-ir='fin'"]);
   if (pode("contratos")) at.push(["lista", "Lista de responsáveis", "id='at-lista'"]);
