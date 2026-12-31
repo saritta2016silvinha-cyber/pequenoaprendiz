@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#4a2f8a">
+<title>Pagamento · Espaço Pequeno Aprendiz</title>
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+body.pgpage{background:#f6f3fb;min-height:100vh}
+.pg-top{background:linear-gradient(135deg,#3b2373,#6a44c9);color:#fff;padding:22px 18px 70px;text-align:center}
+.pg-top img{width:74px;height:74px;background:#fff;border-radius:18px;padding:6px}
+.pg-top h1{color:#fff;font-size:20px;margin:10px 0 2px}.pg-top p{margin:0;opacity:.9;font-size:14px}
+.pg-card{max-width:520px;margin:-52px auto 30px;background:#fff;border-radius:18px;box-shadow:0 14px 40px rgba(40,20,80,.14);padding:20px 18px}
+.pg-desc{font-size:14px;color:#555;margin:0 0 4px}.pg-val{font-size:28px;font-weight:800;color:#3d2575;margin:0 0 2px}
+.pg-sec{font-size:12px;font-weight:700;color:#8a80a0;text-transform:uppercase;letter-spacing:.05em;margin:18px 0 8px}
+.pg-op{display:flex;align-items:center;gap:12px;width:100%;border:1.5px solid #e6e0f2;border-radius:14px;padding:13px 14px;margin-bottom:8px;background:#fff;cursor:pointer;text-align:left;font:inherit;transition:border-color .15s,background .15s}
+.pg-op:hover{border-color:#a68be8}.pg-op.on{border-color:#5b3f9e;background:#f6f1fd}
+.pg-op .ic{width:38px;height:38px;border-radius:10px;background:#f1ecf9;display:flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 38px}
+.pg-op .tx{flex:1}.pg-op .tx b{display:block;font-size:15px}.pg-op .tx span{font-size:12.5px;color:#777}
+.pg-op .vl{font-weight:800;font-size:15px;text-align:right;color:#2a2340}
+.pg-go{width:100%;margin-top:14px;font-size:16px;padding:14px}
+.pg-ok{text-align:center;padding:10px 0}.pg-ok .big{font-size:46px}
+.pg-rod{text-align:center;font-size:12.5px;color:#888;margin:-14px 0 30px}
+</style>
+</head>
+<body class="publico pgpage">
+<div class="pg-top"><img src="/assets/logo-t.png" alt=""><h1>Espaço Pequeno Aprendiz</h1><p>Pagamento seguro processado pelo Asaas</p></div>
+<div class="pg-card" id="pg"><p class="sub" style="text-align:center">Carregando...</p></div>
+<p class="pg-rod">Dúvidas: WhatsApp <a href="https://api.whatsapp.com/send?phone=5587981838377" target="_blank" rel="noopener">(87) 98183-8377</a></p>
+<div id="msg"></div>
+<script src="/assets/common.js"></script>
+<script>
+(function () {
+  var T = new URLSearchParams(location.search).get("t") || "", SEL = null, D = null;
+  function q(s) { return document.querySelector(s); }
+  function rs(n) { return "R$ " + Number(n || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  function dmy2(s) { return s ? String(s).slice(0, 10).split("-").reverse().join("/") : ""; }
+  function render() {
+    var box = q("#pg");
+    if (D.status == "pago") { box.innerHTML = "<div class='pg-ok'><div class='big'>✅</div><h2>Pagamento confirmado</h2><p class='sub'>Obrigado, " + esc(D.cliente) + "! Este pagamento já foi recebido.</p></div>"; return; }
+    if (D.status == "cancelado") { box.innerHTML = "<div class='pg-ok'><h2>Cobrança cancelada</h2><p class='sub'>Este link não está mais disponível. Fale com a escola pelo WhatsApp.</p></div>"; return; }
+    var pix = D.opcoes.filter(function (o) { return o.forma != "CREDIT_CARD"; }), cc = D.opcoes.filter(function (o) { return o.forma == "CREDIT_CARD"; });
+    var op = function (o) { return "<button class='pg-op" + (SEL == o.id ? " on" : "") + "' data-op='" + o.id + "'><span class='ic'>" + (o.forma == "PIX" ? "⚡" : o.forma == "BOLETO" ? "🧾" : "💳") + "</span><span class='tx'><b>" + esc(o.titulo) + "</b><span>" + (o.forma == "PIX" ? "Aprovação na hora" : o.forma == "BOLETO" ? "Compensa em até 3 dias úteis" : o.n > 1 ? "Total " + rs(o.total) : "Pagamento único") + "</span></span><span class='vl'>" + (o.n > 1 ? o.n + "x de " + rs(o.parcela) : rs(o.total)) + "</span></button>"; };
+    box.innerHTML = "<p style='margin:0 0 6px'>Olá, <b>" + esc(D.cliente) + "</b>!</p><p class='pg-desc'>" + esc(D.descricao) + "</p><p class='pg-val'>" + rs(D.valor) + "</p><p class='sub' style='margin:0'>Vencimento: " + dmy2(D.vencimento) + "</p>" +
+      (D.contrato_link ? "<div class='aviso' style='margin-top:12px'>Ainda não assinou o contrato? <a href='" + esc(D.contrato_link) + "' target='_blank' rel='noopener'>Preencha e assine aqui</a>.</div>" : "") +
+      (D.escolhido && D.escolhido.link ? "<div class='aviso' style='margin-top:12px;background:#efe7fb;border-color:#d7c6f3'>Você já escolheu <b>" + esc(D.escolhido.titulo) + "</b>. <a href='" + esc(D.escolhido.link) + "'>Continuar o pagamento</a> ou escolha outra opção abaixo.</div>" : "") +
+      (pix.length ? "<div class='pg-sec'>À vista</div>" + pix.map(op).join("") : "") + (cc.length ? "<div class='pg-sec'>Cartão de crédito</div>" + cc.map(op).join("") : "") +
+      "<button class='b1 pg-go' id='pg-go'" + (SEL ? "" : " disabled") + ">" + (SEL ? "Ir para o pagamento" : "Escolha uma opção") + "</button>";
+    box.querySelectorAll("[data-op]").forEach(function (b) { b.onclick = function () { SEL = b.dataset.op; render(); }; });
+    q("#pg-go").onclick = async function () {
+      if (!SEL) return; this.disabled = true; this.textContent = "Preparando o pagamento...";
+      try { var r = await api("pagar_escolher", { t: T, opcao: SEL }, "caixa"); if (r.link) location.href = r.link; else throw new Error("Não foi possível abrir o pagamento."); }
+      catch (e) { toast(e.message, 7000); this.disabled = false; this.textContent = "Ir para o pagamento"; }
+    };
+  }
+  api("pagar_info", { t: T }, "caixa").then(function (r) { D = r; render(); }, function (e) { q("#pg").innerHTML = "<div class='pg-ok'><h2>Link indisponível</h2><p class='sub'>" + esc(e.message) + "</p></div>"; });
+})();
+</script>
+</body>
+</html>

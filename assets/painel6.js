@@ -5,7 +5,7 @@ IC.cob = "M3 6h18v12H3z M3 10h18 M7 15h4 M16 15h1";
 SUBT.cob = "PIX, boleto e cartão pelo Asaas, com multa, juros e parcelamento calculados";
 var _aoMostrar6 = window.aoMostrar;
 window.aoMostrar = function (vw) { if (_aoMostrar6) _aoMostrar6(vw); if (vw == "cob") abrirCobrancas(); };
-var FORMA_COB = { UNDEFINED: "Cliente escolhe", PIX: "PIX", BOLETO: "Boleto", CREDIT_CARD: "Cartão de crédito" };
+var FORMA_COB = { UNDEFINED: "Cliente escolhe", PIX: "PIX", BOLETO: "Boleto", CREDIT_CARD: "Cartão de crédito", ESCOLHA: "Cliente escolhe as parcelas" };
 function rs(n) { return "R$ " + brl(n); }
 function r2c(n) { return Math.round(n * 100) / 100; }
 function diasEntre(a, b) { return Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400000); }
@@ -23,6 +23,7 @@ async function abrirCobrancas() {
   [["#tx-1", "asaas_tx_1", "2.99"], ["#tx-6", "asaas_tx_6", "3.49"], ["#tx-12", "asaas_tx_12", "3.99"], ["#tx-f", "asaas_tx_fixa", "0.49"], ["#tx-a", "asaas_tx_antec", "0"]].forEach(function (x) { if (!q(x[0]).value) q(x[0]).value = String(CFGP[x[1]] != null ? CFGP[x[1]] : x[2]).replace(".", ","); q(x[0]).disabled = !ME.full; });
   q("#tx-salvar").hidden = !ME.full;
   if (!q("#cb-plano").options.length) q("#cb-plano").innerHTML = "<option value=''>Todos os planos: escolha um</option>" + CC.PACOTES.map(function (k, i) { return "<option value='" + i + "'>" + esc(k[0]) + " · " + esc(k[1]) + " · " + rs(k[2]) + "/mês · " + rs(k[3]) + "/ano</option>"; }).join("");
+  if (!q("#cb-max").options.length) q("#cb-max").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (n) { return "<option value='" + n + "'" + (n == 12 ? " selected" : "") + ">Até " + n + "x</option>"; }).join("");
   if (!q("#cb-np").options.length) q("#cb-np").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (n) { return "<option value='" + n + "'>" + n + "x</option>"; }).join("");
   montarCliente(); await carregarCob();
 }
@@ -61,7 +62,7 @@ q("#cb-pre").onchange = function () {
   if (!q("#cb-desc").value) q("#cb-desc").value = "Matrícula 2027" + (p.aluno ? " · aluno(a) " + p.aluno : "");
 };
 q("#cb-oque").onclick = function (e) { var b = e.target.closest("[data-o]"); if (!b) return; CB.oque = b.dataset.o; montarCliente(); };
-["#cb-comct", "#cb-parc", "#cb-enc", "#cb-valor", "#cb-forma", "#cb-np", "#tx-1", "#tx-6", "#tx-12", "#tx-f", "#tx-a", "#cb-rep", "#cb-multa", "#cb-juros", "#cb-descv", "#cb-venc"].forEach(function (s) { q(s).addEventListener("input", calcCob); q(s).addEventListener("change", calcCob); });
+["#cb-max", "#cb-apix", "#cb-comct", "#cb-parc", "#cb-enc", "#cb-valor", "#cb-forma", "#cb-np", "#tx-1", "#tx-6", "#tx-12", "#tx-f", "#tx-a", "#cb-rep", "#cb-multa", "#cb-juros", "#cb-descv", "#cb-venc"].forEach(function (s) { q(s).addEventListener("input", calcCob); q(s).addEventListener("change", calcCob); });
 function dadosCob() {
   var c = contratoSel(), parc = CB.oque == "parcela" && c ? DB.parcelas.filter(function (p) { return p.id == q("#cb-parc").value; })[0] : null;
   return {
@@ -82,8 +83,15 @@ function taxaCartao(n) {
   var t1 = CC.num(q("#tx-1").value), t6 = CC.num(q("#tx-6").value), t12 = CC.num(q("#tx-12").value), fx = CC.num(q("#tx-f").value), an = CC.num(q("#tx-a").value);
   var pct = n <= 1 ? t1 : n <= 6 ? t6 : t12; return { pct: Math.min(30, pct + (an > 0 ? an * (n + 1) / 2 : 0)), fixa: fx, base: pct, antec: an > 0 ? an * (n + 1) / 2 : 0 };
 }
+function opcoesCob(base) {
+  var L = [], max = +q("#cb-max").value || 12;
+  if (q("#cb-apix").checked) L.push(["PIX ou boleto", rs(base), ""]);
+  for (var n = 1; n <= max; n++) { var t = taxaCartao(n), tot = Math.ceil(((base + t.fixa) / (1 - t.pct / 100)) * 100) / 100; if (n > 1) tot = r2c(Math.ceil(tot / n * 100) / 100 * n); L.push([n == 1 ? "Cartão à vista" : "Cartão em " + n + "x", n > 1 ? n + "x de " + rs(tot / n) : rs(tot), rs(tot)]); }
+  return L;
+}
+function opcoesHTML(base) { return "<p style='margin:10px 0 4px;font-weight:700'>O que o cliente vai ver:</p><table>" + opcoesCob(base).map(function (o) { return "<tr><td>" + o[0] + "</td><td>" + o[1] + (o[2] && o[1] != o[2] ? " <span class='mini' style='display:inline'>(total " + o[2] + ")</span>" : "") + "</td></tr>"; }).join("") + "</table>"; }
 function calcCob() {
-  var d = dadosCob(); q("#cb-cartao").hidden = d.forma != "CREDIT_CARD";
+  var d = dadosCob(); q("#cb-cartao").hidden = d.forma != "CREDIT_CARD"; q("#cb-esc").hidden = d.forma != "ESCOLHA";
   var ctOk = CB.quem == "sem" && q("#cb-plano").value !== "" && q("#cb-ptipo").value == "mes"; q("#cb-ctbox").hidden = !ctOk; q("#cb-hor-box").hidden = !q("#cb-comct").checked;
   var tc = taxaCartao(d.n); q("#cb-txinfo").textContent = String(Math.round(tc.base * 100) / 100).replace(".", ",") + "% + R$ " + brl(tc.fixa) + (tc.antec ? " + antecipação " + String(Math.round(tc.antec * 100) / 100).replace(".", ",") + "%" : "");
   if (!(d.base > 0)) { q("#cb-res").innerHTML = "<p class='sub' style='margin:0'>Escolha o cliente e o que cobrar para ver o cálculo.</p>"; return; }
@@ -92,7 +100,7 @@ function calcCob() {
     (k.multa ? l("Multa de " + String(d.multaPct).replace(".", ",") + "%", rs(k.multa)) : "") + (k.juros ? l("Juros de " + String(d.jurosPct).replace(".", ",") + "% ao mês (" + k.atraso + " dia(s) de atraso)", rs(k.juros)) : "") +
     (k.desconto ? l("Desconto", "− " + rs(k.desconto)) : "") + (k.acrescimo ? l("Taxas do Asaas repassadas ao cliente", rs(k.acrescimo)) : "") +
     l("Total a cobrar", rs(k.total), "tot") + (d.n > 1 ? l("No cartão", d.n + "x de " + rs(k.parcela)) : "") +
-    (d.forma == "CREDIT_CARD" ? l("A escola recebe (líquido estimado)", rs(Math.max(0, k.total * (1 - tc.pct / 100) - tc.fixa))) : "") + "</table>" +
+    (d.forma == "CREDIT_CARD" ? l("A escola recebe (líquido estimado)", rs(Math.max(0, k.total * (1 - tc.pct / 100) - tc.fixa))) : "") + "</table>" + (d.forma == "ESCOLHA" ? opcoesHTML(k.total) : "") +
     (d.base < 5 ? "<p class='sub' style='color:#b03a2e;margin:6px 0 0'>O Asaas só aceita cobranças a partir de R$ 5,00.</p>" : "");
 }
 async function gerarCob(b, comWa, jan) {
@@ -103,7 +111,8 @@ async function gerarCob(b, comWa, jan) {
   if (cli == "_outro" && (!q("#cb-nome").value.trim() || dig(q("#cb-cpf").value).length < 11)) return toast("Informe o nome e o CPF do cliente (o Asaas exige).");
   if (!CFG.asaas_key_ok) return toast("Configure a chave do Asaas em Configurações antes de gerar cobranças.");
   var k = calcularCob(d);
-  if (!confirm("Gerar a cobrança de " + rs(k.total) + (d.n > 1 ? " (" + d.n + "x de " + rs(k.parcela) + " no cartão)" : "") + " por " + FORMA_COB[d.forma] + " no Asaas?")) return;
+  if (d.forma == "ESCOLHA" ? !confirm("Gerar o link de pagamento de " + rs(k.total) + " em que o cliente escolhe PIX, boleto ou cartão em até " + q("#cb-max").value + "x?") : false) return;
+  if (d.forma != "ESCOLHA" && !confirm("Gerar a cobrança de " + rs(k.total) + (d.n > 1 ? " (" + d.n + "x de " + rs(k.parcela) + " no cartão)" : "") + " por " + FORMA_COB[d.forma] + " no Asaas?")) return;
   b.disabled = true;
   try {
     var conv = null, comCt = !q("#cb-ctbox").hidden && q("#cb-comct").checked;
@@ -115,7 +124,7 @@ async function gerarCob(b, comWa, jan) {
     var r = await api("cobranca_criar", { convite_id: conv ? conv.id : null, contrato_link: conv ? conv.link : null,
       contrato_id: d.c ? d.c.id : null, parcela_id: d.parc ? d.parc.id : null, valor: q("#cb-valor").value, descricao: CB.oque == "parcela" && d.c ? "" : q("#cb-desc").value.trim(),
       nome: q("#cb-nome").value.trim(), cpf: q("#cb-cpf").value, tel: q("#cb-tel").value, email: q("#cb-email").value.trim(),
-      forma: d.forma, parcelas: d.n, repassar: d.repassar, multa_pct: q("#cb-multa").value, juros_pct: q("#cb-juros").value, desconto: q("#cb-descv").value, encargos: d.encargos, vencimento: q("#cb-venc").value
+      forma: d.forma, parcelas: d.n, repassar: d.repassar, parcelas_max: q("#cb-max").value, aceita_pix: q("#cb-apix").checked, app_url: appUrl(), multa_pct: q("#cb-multa").value, juros_pct: q("#cb-juros").value, desconto: q("#cb-descv").value, encargos: d.encargos, vencimento: q("#cb-venc").value
     }, "caixa");
     if (Math.abs(Number(r.cobranca.valor_final) - k.total) > 0.01) toast("Atenção: o valor final calculado pelo servidor foi " + rs(r.cobranca.valor_final) + ".", 7000);
     q("#cb-valor").value = ""; q("#cb-desc").value = ""; q("#cb-descv").value = "";
@@ -135,9 +144,11 @@ q("#tx-salvar").onclick = async function () {
   var r = await sb.from("config_publica").upsert(rows); if (r.error) return erro(r.error); rows.forEach(function (x) { CFGP[x.chave] = x.valor; }); toast("Taxas salvas. O servidor usa estes valores no cálculo.");
 };
 function msgCob(cb) {
+  var escolha = cb.forma == "ESCOLHA", fv = escolha ? "a partir de " + rs(cb.base_liquida || cb.valor_final) + " (PIX, boleto ou cartão em até " + cb.parcelas_max + "x, você escolhe)" : rs(cb.valor_final) + (cb.parcelas_cartao > 1 ? " (" + cb.parcelas_cartao + "x no cartão)" : "");
   if (cb.contrato_link) return "Olá, " + primeiroNome(cb.cliente_nome) + "! 💜\n\nSeguem os links para a matrícula 2027 no *Espaço Pequeno Aprendiz*:\n\n*1. Contrato (preencher e assinar pelo celular):*\n" + cb.contrato_link +
-    "\n\n*2. Pagamento da 1ª parcela:*\n" + cb.link + "\n*Valor:* " + rs(cb.valor_final) + (cb.parcelas_cartao > 1 ? " (" + cb.parcelas_cartao + "x no cartão)" : "") + " · *Vencimento:* " + dmy(cb.vencimento) +
+    "\n\n*2. Pagamento da 1ª parcela:*\n" + cb.link + "\n*Valor:* " + fv + " · *Vencimento:* " + dmy(cb.vencimento) +
     "\n\nAssim que o pagamento for confirmado, a 1ª parcela é quitada automaticamente e as demais ficam disponíveis para pagamento.\n\nQualquer dúvida, estamos à disposição. 😊";
+  if (escolha) return "Olá, " + primeiroNome(cb.cliente_nome) + "! 😊\n\nSegue o link para pagamento referente a *" + cb.descricao + "*:\n" + cb.link + "\n\nNo link você escolhe como prefere pagar: *PIX, boleto ou cartão em até " + cb.parcelas_max + "x*, com os valores de cada opção.\n*Vencimento:* " + dmy(cb.vencimento) + "\n\nQualquer dúvida, estamos à disposição.\n*Espaço Pequeno Aprendiz*";
   return "Olá, " + primeiroNome(cb.cliente_nome) + "! 😊\n\nSegue o link para pagamento referente a *" + cb.descricao + "*:\n" + cb.link + "\n\n*Valor:* " + rs(cb.valor_final) + (cb.parcelas_cartao > 1 ? " (" + cb.parcelas_cartao + "x de " + rs(cb.valor_final / cb.parcelas_cartao) + " no cartão)" : "") +
     "\n*Vencimento:* " + dmy(cb.vencimento) + "\n*Forma:* " + (cb.forma == "UNDEFINED" ? "PIX, boleto ou cartão de crédito (você escolhe no link)" : FORMA_COB[cb.forma]) + "\n\nQualquer dúvida, estamos à disposição.\n*Espaço Pequeno Aprendiz*";
 }
@@ -163,7 +174,7 @@ function renderCob() {
   var ST = { pendente: ["pg", "Aguardando"], vencido: ["venc", "Vencida"], pago: ["ok", "Paga"], cancelado: ["cz", "Cancelada"] };
   q("#cb-lista").innerHTML = L.map(function (c) {
     var s = ST[c.status] || ["cz", c.status], aberto = c.status == "pendente" || c.status == "vencido";
-    return "<div class='cb-item'><div class='tx'><b>" + esc(c.cliente_nome) + "</b><span class='mini'>" + esc(c.descricao) + "</span><span class='mini'>" + FORMA_COB[c.forma] + (c.parcelas_cartao > 1 ? " em " + c.parcelas_cartao + "x" : "") + " · vence " + dmy(c.vencimento) + (c.pago_em ? " · paga em " + dmy(c.pago_em) : "") + (c.convite_id ? " · <b>com contrato</b>" + (c.aplicada ? " (1ª parcela quitada)" : c.status == "pago" ? " (aguardando o contrato ser preenchido)" : "") : "") + (Number(c.multa) + Number(c.juros) > 0 ? " · inclui " + rs(Number(c.multa) + Number(c.juros)) + " de multa e juros" : "") + "</span></div>" +
+    return "<div class='cb-item'><div class='tx'><b>" + esc(c.cliente_nome) + "</b><span class='mini'>" + esc(c.descricao) + "</span><span class='mini'>" + FORMA_COB[c.forma] + (c.forma == "ESCOLHA" ? " (até " + c.parcelas_max + "x)" + (c.obs && c.obs.indexOf("Cliente escolheu") == 0 ? " · " + esc(c.obs) : " · ainda não escolheu") : c.parcelas_cartao > 1 ? " em " + c.parcelas_cartao + "x" : "") + " · vence " + dmy(c.vencimento) + (c.pago_em ? " · paga em " + dmy(c.pago_em) : "") + (c.convite_id ? " · <b>com contrato</b>" + (c.aplicada ? " (1ª parcela quitada)" : c.status == "pago" ? " (aguardando o contrato ser preenchido)" : "") : "") + (Number(c.multa) + Number(c.juros) > 0 ? " · inclui " + rs(Number(c.multa) + Number(c.juros)) + " de multa e juros" : "") + "</span></div>" +
       "<div class='vl'>" + rs(c.valor_final) + "<br><span class='st " + s[0] + "'>" + s[1] + "</span></div>" +
       "<div style='width:100%;display:flex;gap:6px;flex-wrap:wrap'>" + (c.link && aberto ? "<button class='b5 sm' data-cbwa='" + c.id + "'>WhatsApp</button><button class='b3 sm' data-cbcop='" + c.id + "'>Copiar link</button><a class='b3 sm' target='_blank' rel='noopener' href='" + esc(c.link) + "'>Abrir fatura</a>" : "") + (aberto ? "<button class='b3 sm' data-cbsy='" + c.id + "'>Conferir pagamento</button>" + (ME.full ? "<button class='b4 sm' data-cbcan='" + c.id + "'>Cancelar</button>" : "") : "") + "</div></div>";
   }).join("") || "<p class='vazio'>Nenhuma cobrança" + (f == "aberto" ? " em aberto" : "") + ".</p>";

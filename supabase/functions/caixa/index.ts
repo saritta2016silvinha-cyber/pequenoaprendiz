@@ -176,8 +176,20 @@ const C: Record<string, (a: any, b: any, ip: string) => Promise<unknown>> = {
     if (!desc) throw new Err("Informe a descrição da cobrança.");
     let venc = /^\d{4}-\d{2}-\d{2}$/.test(String(b.vencimento || "")) ? String(b.vencimento) : hoje();
     if (venc < hoje()) venc = hoje();
-    const k = calcular(b, base, pa ? pa.vencimento : null, await taxasAsaas());
+    const escolha = b.forma === "ESCOLHA";
+    const k = calcular(escolha ? { ...b, forma: "PIX" } : b, base, pa ? pa.vencimento : null, await taxasAsaas());
     const cli = await clienteAsaas(b, c);
+    if (escolha) {
+      const token = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      const max = Math.min(12, Math.max(1, parseInt(b.parcelas_max) || 12));
+      const { data: cbx, error: ex } = await db.from("cobrancas").insert({ contrato_id: c?.id || null, parcela_id: pa?.id || null, cliente_nome: cli.nome, cliente_cpf: cli.cpf || null, cliente_tel: cli.tel || null, cliente_email: cli.email || null,
+        descricao: desc, forma: "ESCOLHA", parcelas_cartao: 1, parcelas_max: max, aceita_pix: b.aceita_pix !== false, valor_original: base, multa: k.multa, juros: k.juros, acrescimo_cartao: 0, desconto: k.desconto, valor_final: k.total, base_liquida: k.total,
+        vencimento: venc, multa_pct: k.multaPct, juros_pct: k.jurosPct, dias_atraso: k.atraso, token, asaas_customer: cli.id, link: String(b.app_url || "").replace(/\/$/, "") + "/pagar?t=" + token, criado_por: a.email,
+        convite_id: conv?.id || null, contrato_link: conv && String(b.contrato_link || "").includes(conv.token) ? String(b.contrato_link).slice(0, 300) : null }).select("*").single();
+      if (ex) throw new Err(ex.message);
+      if (c) await evento(c.id, "cobranca_avulsa", { valor: k.total, forma: "cliente escolhe (até " + max + "x)", parcela: pa?.numero || null, por: a.email }, ip);
+      return { ok: true, cobranca: cbx };
+    }
     const extra = [k.multa ? "multa R$ " + k.multa.toFixed(2) : "", k.juros ? "juros de " + k.atraso + " dia(s) R$ " + k.juros.toFixed(2) : "", k.desconto ? "desconto R$ " + k.desconto.toFixed(2) : ""].filter(Boolean).join(", ");
     const payload: any = { customer: cli.id, billingType: k.forma, dueDate: venc, description: (desc + (extra ? " (" + extra.replace(/\./g, ",") + ")" : "")).slice(0, 500), externalReference: c?.codigo || undefined };
     if (k.forma !== "CREDIT_CARD") { payload.fine = { value: k.multaPct }; payload.interest = { value: k.jurosPct }; }
@@ -202,9 +214,49 @@ const C: Record<string, (a: any, b: any, ip: string) => Promise<unknown>> = {
     if (!(a.papel === "superadmin" || a.papel === "admin")) throw new Err("Somente administradores cancelam cobranças.", 403);
     const { data: cb } = await db.from("cobrancas").select("*").eq("id", b.id).maybeSingle();
     if (!cb) throw new Err("Cobrança não encontrada."); if (cb.status === "pago") throw new Err("Esta cobrança já foi paga.");
-    try { await asaasReq(cb.asaas_installment ? "/installments/" + cb.asaas_installment : "/payments/" + cb.asaas_id, "DELETE"); } catch (e) { if (!/404|not found|removid/i.test(String(e))) throw e; }
+    if (cb.asaas_id) { try { await asaasReq(cb.asaas_installment ? "/installments/" + cb.asaas_installment : "/payments/" + cb.asaas_id, "DELETE"); } catch (e) { if (!/404|not found|removid/i.test(String(e))) throw e; } }
     await db.from("cobrancas").update({ status: "cancelado", obs: "Cancelada por " + a.email }).eq("id", cb.id);
     return { ok: true };
+  },
+};
+
+// ---------------- página pública de pagamento (cliente escolhe as parcelas) ----------------
+async function cobPorToken(t: unknown) {
+  const tk = String(t || ""); if (!/^[0-9a-f]{32}$/.test(tk)) throw new Err("Link inválido.", 404);
+  const { data: cb } = await db.from("cobrancas").select("*").eq("token", tk).maybeSingle();
+  if (!cb) throw new Err("Link de pagamento não encontrado.", 404);
+  return cb;
+}
+function opcoes(cb: any, tx: any) {
+  const base = Number(cb.base_liquida ?? cb.valor_final), L: any[] = [];
+  if (cb.aceita_pix) { L.push({ id: "PIX", forma: "PIX", n: 1, total: base, titulo: "PIX" }); L.push({ id: "BOLETO", forma: "BOLETO", n: 1, total: base, titulo: "Boleto" }); }
+  for (let n = 1; n <= (cb.parcelas_max || 1); n++) { const t = taxaCartao(tx, n); let tot = Math.ceil(((base + t.fixa) / (1 - t.pct / 100)) * 100) / 100; if (n > 1) tot = r2(Math.ceil(tot / n * 100) / 100 * n); L.push({ id: "C" + n, forma: "CREDIT_CARD", n, total: tot, parcela: r2(tot / n), titulo: n === 1 ? "Cartão de crédito à vista" : "Cartão em " + n + "x" }); }
+  return L;
+}
+const P: Record<string, (b: any, ip: string) => Promise<unknown>> = {
+  async pagar_info(b) {
+    const cb = await cobPorToken(b.t);
+    const base = { cliente: String(cb.cliente_nome || "").split(" ")[0], descricao: cb.descricao, vencimento: cb.vencimento, status: cb.status, contrato_link: cb.contrato_link || null };
+    if (cb.status === "pago" || cb.status === "cancelado") return { ...base, opcoes: [] };
+    return { ...base, valor: Number(cb.base_liquida ?? cb.valor_final), escolhido: cb.asaas_id ? { titulo: String(cb.obs || "").replace("Cliente escolheu: ", ""), n: cb.parcelas_cartao, total: Number(cb.valor_final), link: cb.asaas_link } : null, opcoes: opcoes(cb, await taxasAsaas()) };
+  },
+  async pagar_escolher(b, ip) {
+    const cb = await cobPorToken(b.t);
+    if (cb.status === "pago") throw new Err("Esta cobrança já foi paga. Obrigado!");
+    if (cb.status === "cancelado") throw new Err("Esta cobrança foi cancelada. Fale com a escola.");
+    if ((cb.escolhas || 0) >= 8) throw new Err("Limite de alterações atingido. Fale com a escola pelo WhatsApp.", 429);
+    const op = opcoes(cb, await taxasAsaas()).find((o) => o.id === String(b.opcao || ""));
+    if (!op) throw new Err("Escolha uma das opções de pagamento.");
+    if (cb.asaas_id) { try { await asaasReq(cb.asaas_installment ? "/installments/" + cb.asaas_installment : "/payments/" + cb.asaas_id, "DELETE"); } catch (_e) { /* já removida */ } }
+    let venc = cb.vencimento < hoje() ? hoje() : cb.vencimento;
+    const payload: any = { customer: cb.asaas_customer, billingType: op.forma, dueDate: venc, description: String(cb.descricao).slice(0, 450), externalReference: undefined };
+    if (op.forma !== "CREDIT_CARD") { payload.fine = { value: Number(cb.multa_pct ?? 2) }; payload.interest = { value: Number(cb.juros_pct ?? 1) }; }
+    if (op.n > 1) { payload.installmentCount = op.n; payload.totalValue = op.total; } else payload.value = op.total;
+    const p = await asaas("/payments", payload);
+    const link = p.invoiceUrl || p.bankSlipUrl || null;
+    await db.from("cobrancas").update({ asaas_id: p.id, asaas_installment: p.installment || null, asaas_link: link, parcelas_cartao: op.n, valor_final: op.total, acrescimo_cartao: r2(op.total - Number(cb.base_liquida ?? cb.valor_final)), forma_paga: null, escolhas: (cb.escolhas || 0) + 1, obs: "Cliente escolheu: " + op.titulo }).eq("id", cb.id);
+    if (cb.contrato_id) await evento(cb.contrato_id, "cobranca_escolha", { opcao: op.titulo, total: op.total }, ip);
+    return { ok: true, link };
   },
 };
 
@@ -213,6 +265,7 @@ Deno.serve(async (req) => {
   try {
     const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
     const b = await req.json().catch(() => ({}));
+    if (P[b.acao]) return json(await P[b.acao](b, ip));
     const tk = req.headers.get("x-cron") || "";
     let a: any;
     if (tk.length > 20) {
