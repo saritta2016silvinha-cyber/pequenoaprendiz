@@ -13,8 +13,9 @@ function diasEntre(a, b) { return Math.round((Date.parse(b + "T12:00:00Z") - Dat
 async function abrirCobrancas() {
   var cs = Cs().filter(function (c) { return c.status == "assinado" || c.status == "enviado"; }).sort(function (a, b) { return String(a.aluno).localeCompare(b.aluno); });
   var sel = q("#cb-cli"), v0 = sel.value;
-  sel.innerHTML = "<option value=''>Selecione o aluno ou outro cliente</option>" + cs.map(function (c) { return "<option value='" + c.id + "'>" + esc(c.aluno || "") + " · " + esc(c.responsavel || "") + "</option>"; }).join("") + "<option value='_outro'>Outro cliente (fora dos contratos)</option>";
+  sel.innerHTML = "<option value=''>Selecione o aluno</option>" + cs.map(function (c) { return "<option value='" + c.id + "'>" + esc(c.aluno || "") + " · " + esc(c.responsavel || "") + "</option>"; }).join("");
   sel.value = v0;
+  q("#cb-pre").innerHTML = "<option value=''>Digitar os dados</option>" + (DB.pre || []).filter(function (p) { return p.status != "convertida"; }).map(function (p) { return "<option value='" + p.id + "'>" + esc(p.responsavel || "") + (p.aluno ? " (aluno(a): " + esc(p.aluno) + ")" : "") + "</option>"; }).join("");
   if (!q("#cb-venc").value) q("#cb-venc").value = addDias(hojeISO(), 3);
   if (!q("#cb-multa").value) q("#cb-multa").value = String(CFGP.cob_multa || "2").replace(".", ",");
   if (!q("#cb-juros").value) q("#cb-juros").value = String(CFGP.cob_juros || "1").replace(".", ",");
@@ -22,9 +23,12 @@ async function abrirCobrancas() {
   if (!q("#cb-np").options.length) q("#cb-np").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (n) { return "<option value='" + n + "'>" + n + "x</option>"; }).join("");
   montarCliente(); await carregarCob();
 }
-function contratoSel() { var v = q("#cb-cli").value; return v && v != "_outro" ? contrato(v) : null; }
+CB.quem = "ct";
+function contratoSel() { var v = q("#cb-cli").value; return CB.quem == "ct" && v ? contrato(v) : null; }
 function montarCliente() {
-  var c = contratoSel(), outro = q("#cb-cli").value == "_outro";
+  var c = contratoSel(), outro = CB.quem == "sem";
+  qa("#cb-quem button").forEach(function (b) { b.classList.toggle("on", b.dataset.q == CB.quem); });
+  q("#cb-ct-box").hidden = outro; q("#cb-pre-box").hidden = !outro;
   q("#cb-outro").hidden = !outro; q("#cb-oque-box").hidden = !c;
   if (!c) CB.oque = "avulso";
   qa("#cb-oque button").forEach(function (b) { b.classList.toggle("on", b.dataset.o == CB.oque); });
@@ -36,6 +40,13 @@ function montarCliente() {
   calcCob();
 }
 q("#cb-cli").onchange = function () { CB.oque = contratoSel() ? "parcela" : "avulso"; montarCliente(); };
+q("#cb-quem").onclick = function (e) { var b = e.target.closest("[data-q]"); if (!b) return; CB.quem = b.dataset.q; CB.oque = CB.quem == "sem" ? "avulso" : (contratoSel() ? "parcela" : "avulso"); montarCliente(); };
+q("#cb-pre").onchange = function () {
+  var p = (DB.pre || []).filter(function (x) { return x.id == q("#cb-pre").value; })[0]; if (!p) return;
+  var d = p.dados || {};
+  q("#cb-nome").value = d.c1_nome || p.responsavel || ""; q("#cb-cpf").value = d.c1_cpf || ""; q("#cb-tel").value = d.c1_tel || p.telefone || ""; q("#cb-email").value = d.c1_email || "";
+  if (!q("#cb-desc").value) q("#cb-desc").value = "Matrícula 2027" + (p.aluno ? " · aluno(a) " + p.aluno : "");
+};
 q("#cb-oque").onclick = function (e) { var b = e.target.closest("[data-o]"); if (!b) return; CB.oque = b.dataset.o; montarCliente(); };
 ["#cb-parc", "#cb-enc", "#cb-valor", "#cb-forma", "#cb-np", "#cb-taxa", "#cb-rep", "#cb-multa", "#cb-juros", "#cb-descv", "#cb-venc"].forEach(function (s) { q(s).addEventListener("input", calcCob); q(s).addEventListener("change", calcCob); });
 function dadosCob() {
@@ -65,8 +76,8 @@ function calcCob() {
     (d.base < 5 ? "<p class='sub' style='color:#b03a2e;margin:6px 0 0'>O Asaas só aceita cobranças a partir de R$ 5,00.</p>" : "");
 }
 q("#cb-gerar").onclick = async function () {
-  var d = dadosCob(), cli = q("#cb-cli").value;
-  if (!cli) return toast("Escolha o cliente.");
+  var d = dadosCob(), cli = CB.quem == "sem" ? "_outro" : q("#cb-cli").value;
+  if (!cli) return toast("Escolha o aluno ou mude para Pessoa sem contrato.");
   if (CB.oque == "parcela" && d.c && !d.parc) return toast("Escolha a parcela.");
   if (CB.oque != "parcela" || !d.c) { if (!q("#cb-desc").value.trim()) return toast("Informe a descrição."); if (!(d.base >= 5)) return toast("Informe um valor a partir de R$ 5,00."); }
   if (cli == "_outro" && (!q("#cb-nome").value.trim() || dig(q("#cb-cpf").value).length < 11)) return toast("Informe o nome e o CPF do cliente (o Asaas exige).");

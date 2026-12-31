@@ -317,7 +317,9 @@
   <div class="kpis" id="cb-kpis"></div>
   <div class="g2s">
     <section><h2>Nova cobrança</h2>
-      <label>Cliente</label><select id="cb-cli"></select>
+      <label>Para quem</label><div class="seg2" id="cb-quem"><button type="button" data-q="ct" class="on">Aluno com contrato</button><button type="button" data-q="sem">Pessoa sem contrato</button></div>
+      <div id="cb-ct-box"><label>Aluno</label><select id="cb-cli"></select></div>
+      <div id="cb-pre-box" hidden><label>Preencher com uma pré-matrícula (opcional)</label><select id="cb-pre"></select></div>
       <div id="cb-outro" class="g" hidden><div><label>Nome</label><input id="cb-nome" maxlength="100"></div><div><label>CPF ou CNPJ</label><input id="cb-cpf" inputmode="numeric" maxlength="18" data-mask="cpf"></div><div><label>WhatsApp</label><input id="cb-tel" inputmode="tel" maxlength="15" data-mask="tel"></div><div><label>E-mail (opcional)</label><input id="cb-email" type="email"></div></div>
       <div id="cb-oque-box"><label>O que cobrar</label><div class="seg2" id="cb-oque"><button type="button" data-o="parcela" class="on">Parcela do contrato</button><button type="button" data-o="avulso">Valor avulso</button></div></div>
       <div id="cb-parc-box"><label>Parcela</label><select id="cb-parc"></select><label class="chk" style="margin-top:8px"><input type="checkbox" id="cb-enc" checked> Cobrar multa e juros do atraso (conforme o contrato)</label></div>
