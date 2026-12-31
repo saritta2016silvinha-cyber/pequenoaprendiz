@@ -941,7 +941,7 @@ function renderConvites() {
 q("#ap-filtro").onchange = renderConvites;
 q("#ap-novo").onclick = novoConvite;
 function linkConvite(t) { return appUrl() + "/matricula?t=" + t; }
-function textoConvite(url) { return "Olá! Segue o link para o preenchimento e a assinatura do contrato de prestação de serviços educacionais 2027 do Espaço Pequeno Aprendiz: " + url + " . Você informa seus dados e os do(a) aluno(a), lê o contrato e assina pelo celular. Ao final, aparece o link para o pagamento da 1ª parcela."; }
+function textoConvite(url) { return "Olá! 💜\n\nCom satisfação, encaminhamos o link para o preenchimento e a assinatura do contrato de prestação de serviços educacionais 2027 do *Espaço Pequeno Aprendiz*:\n" + url + "\n\n*Passo a passo:*\n1. Abra o link e preencha os dados do responsável e do(a) aluno(a).\n2. Leia o contrato com atenção.\n3. Assine pelo celular.\n4. Realize o pagamento da 1ª parcela pelo link exibido ao final.\n\nFicamos à disposição para qualquer dúvida. Será um prazer acompanhar o(a) aluno(a) em 2027! 😊"; }
 q("#v-autop").addEventListener("click", async function (e) {
   var b = e.target.closest("button"); if (!b) return;
   try {
