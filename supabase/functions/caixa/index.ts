@@ -1,6 +1,6 @@
 import { db, asaasFetch } from "./segredos.ts";
 
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 class Err extends Error { s: number; constructor(m: string, s = 400) { super(m); this.s = s; } }
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -94,7 +94,50 @@ async function clienteAsaas(b: any, c: any) {
   return { id: cust.id, nome, cpf, tel, email };
 }
 const STATUS_PAGO = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
+async function aplicarContrato(cb: any, pagoEm: string, billing: string, por: string, ip: string) {
+  if (!cb.convite_id || cb.aplicada) return false;
+  const { data: cv } = await db.from("convites").select("contrato_id").eq("id", cb.convite_id).maybeSingle();
+  if (!cv?.contrato_id) return false;
+  const { data: c } = await db.from("contratos").select("*").eq("id", cv.contrato_id).maybeSingle();
+  if (!c || c.tipo !== "contrato" || !["enviado", "assinado"].includes(c.status)) return false;
+  if (c.forma === "vista" && Number(cb.valor_original) < Number(c.valor_total) - 1) {
+    await db.from("cobrancas").update({ aplicada: true, contrato_id: c.id, obs: "Contrato escolhido à vista: o pagamento foi menor que o total. Confira e registre manualmente." }).eq("id", cb.id);
+    await db.from("alertas").insert({ tipo: "cobranca", titulo: "Conferir pagamento: " + (c.aluno || "") + " escolheu pagar à vista, mas a cobrança paga foi de uma mensalidade", detalhe: { contrato: c.codigo } });
+    return false;
+  }
+  const FM: Record<string, string> = { PIX: "PIX", BOLETO: "Boleto", CREDIT_CARD: "Cartão de crédito" };
+  let { data: ps } = await db.from("parcelas").select("*").eq("contrato_id", c.id).neq("status", "cancelado").order("numero");
+  let criadas = 0;
+  if (!ps?.length) {
+    const rows: any[] = [];
+    if (c.forma === "vista") rows.push({ contrato_id: c.id, numero: 1, vencimento: pagoEm, valor: c.valor_total, status: "pendente" });
+    else for (let i = 0; i < c.n_parcelas; i++) rows.push({ contrato_id: c.id, numero: i + 1, vencimento: i === 0 ? pagoEm : venc2027(Math.min(12, (c.mes_ini ?? 0) + i + 1), c.dia_venc || 10), valor: c.valor_parcela, status: "pendente" });
+    const r = await db.from("parcelas").insert(rows).select("*"); if (r.error) throw new Err(r.error.message);
+    ps = r.data!.sort((x: any, y: any) => x.numero - y.numero); criadas = rows.length;
+    await evento(c.id, "parcelas_criadas", { quantidade: rows.length, por: por + " (pagamento da cobrança com contrato)" }, ip);
+    try {
+      await asaasCfg();
+      const cli = await clienteAsaas({}, c);
+      const { data: cf } = await db.from("config_publica").select("chave,valor").in("chave", ["cob_multa", "cob_juros"]);
+      const k: Record<string, number> = {}; (cf || []).forEach((x: any) => (k[x.chave] = numBR(x.valor)));
+      for (const p of ps.slice(1)) {
+        let due = p.vencimento; if (due < hoje()) due = new Date(Date.now() + 3 * 86400_000).toISOString().slice(0, 10);
+        const pay = await asaas("/payments", { customer: cli.id, billingType: "UNDEFINED", value: Number(p.valor), dueDate: due, description: "Parcela " + p.numero + "/" + ps.length + " · Pacote anual 2027 (" + c.pacote + ") · aluno(a) " + c.aluno + " · contrato " + c.codigo, externalReference: c.codigo, fine: { value: Math.min(2, k.cob_multa ?? 2) }, interest: { value: Math.min(1, k.cob_juros ?? 1) } });
+        await db.from("parcelas").update({ asaas_payment_id: pay.id, link_pagamento: pay.invoiceUrl || pay.bankSlipUrl || null }).eq("id", p.id);
+      }
+    } catch (e) { await evento(c.id, "erro_asaas", { msg: "Parcelas criadas no sistema, mas não no Asaas: " + String(e) }, ip); }
+  }
+  const p1 = (ps || []).find((p: any) => p.status === "pendente");
+  if (p1) {
+    if (p1.asaas_payment_id && p1.asaas_payment_id !== cb.asaas_id) { try { await asaasReq("/payments/" + p1.asaas_payment_id, "DELETE"); } catch (_e) { /* já removida */ } }
+    await db.from("parcelas").update({ status: "pago", pago_em: pagoEm, forma_pgto: FM[billing] || "PIX", asaas_payment_id: null, link_pagamento: null, obs: ((p1.obs || "") + " Quitada pela cobrança enviada com o contrato (R$ " + Number(cb.valor_final).toFixed(2).replace(".", ",") + ")").trim() }).eq("id", p1.id);
+    await evento(c.id, "pagamento_registrado", { parcela: p1.numero, valor: Number(cb.valor_final), forma: billing, por: por + " (cobrança Asaas com contrato)" }, ip);
+  }
+  await db.from("cobrancas").update({ aplicada: true, contrato_id: c.id, parcela_id: p1?.id || null }).eq("id", cb.id);
+  return true;
+}
 async function sincronizar(cb: any, por: string, ip: string) {
+  if (cb.status === "pago" && cb.convite_id && !cb.aplicada) { await aplicarContrato(cb, cb.pago_em || hoje(), cb.forma_paga || "PIX", por, ip); return "pago"; }
   if (!cb.asaas_id || cb.status === "cancelado" || cb.status === "pago") return cb.status;
   const p = await asaasReq("/payments/" + cb.asaas_id, "GET");
   let st = STATUS_PAGO.includes(p.status) ? "pago" : p.status === "OVERDUE" ? "vencido" : ["DELETED", "REFUNDED", "REFUND_REQUESTED"].includes(p.status) || p.deleted ? "cancelado" : "pendente";
@@ -113,6 +156,7 @@ async function sincronizar(cb: any, por: string, ip: string) {
     }
   }
   await db.from("cobrancas").update(upd).eq("id", cb.id);
+  if (st === "pago" && cb.convite_id) await aplicarContrato({ ...cb, ...upd }, upd.pago_em, p.billingType, por, ip);
   return st;
 }
 const C: Record<string, (a: any, b: any, ip: string) => Promise<unknown>> = {
@@ -124,6 +168,8 @@ const C: Record<string, (a: any, b: any, ip: string) => Promise<unknown>> = {
       if (!pa || (c && pa.contrato_id !== c.id)) throw new Err("Parcela não encontrada."); if (pa.status === "pago") throw new Err("Esta parcela já está paga.");
       if (!c) { const r2c = await db.from("contratos").select("*").eq("id", pa.contrato_id).maybeSingle(); c = r2c.data; }
     }
+    let conv: any = null;
+    if (b.convite_id) { const r = await db.from("convites").select("id,token,contrato_id").eq("id", b.convite_id).maybeSingle(); conv = r.data; if (!conv) throw new Err("Link de contrato não encontrado."); }
     const base = pa ? Number(pa.valor) : numBR(b.valor);
     if (!(base >= 5)) throw new Err("O valor mínimo de uma cobrança no Asaas é R$ 5,00.");
     const desc = String(b.descricao || (pa ? "Parcela " + pa.numero + " do contrato " + c.codigo + " · aluno(a) " + c.aluno : "")).trim().slice(0, 400);
@@ -139,13 +185,14 @@ const C: Record<string, (a: any, b: any, ip: string) => Promise<unknown>> = {
     const p = await asaas("/payments", payload);
     const { data: cb, error } = await db.from("cobrancas").insert({ contrato_id: c?.id || null, parcela_id: pa?.id || null, cliente_nome: cli.nome, cliente_cpf: cli.cpf || null, cliente_tel: cli.tel || null, cliente_email: cli.email || null,
       descricao: desc, forma: k.forma, parcelas_cartao: k.n, valor_original: base, multa: k.multa, juros: k.juros, acrescimo_cartao: k.acrescimo, desconto: k.desconto, valor_final: k.total, vencimento: venc,
-      multa_pct: k.multaPct, juros_pct: k.jurosPct, dias_atraso: k.atraso, asaas_id: p.id, asaas_installment: p.installment || null, link: p.invoiceUrl || p.bankSlipUrl || null, criado_por: a.email }).select("*").single();
+      multa_pct: k.multaPct, juros_pct: k.jurosPct, dias_atraso: k.atraso, asaas_id: p.id, asaas_installment: p.installment || null, link: p.invoiceUrl || p.bankSlipUrl || null, criado_por: a.email,
+      convite_id: conv?.id || null, contrato_link: conv && String(b.contrato_link || "").includes(conv.token) ? String(b.contrato_link).slice(0, 300) : null }).select("*").single();
     if (error) throw new Err(error.message);
     if (c) await evento(c.id, "cobranca_avulsa", { valor: k.total, forma: k.forma, parcela: pa?.numero || null, por: a.email }, ip);
     return { ok: true, cobranca: cb };
   },
   async cobranca_sync(a, b, ip) {
-    let q = db.from("cobrancas").select("*").in("status", ["pendente", "vencido"]).not("asaas_id", "is", null).order("created_at", { ascending: false }).limit(60);
+    let q = db.from("cobrancas").select("*").or("status.in.(pendente,vencido),and(status.eq.pago,aplicada.eq.false,convite_id.not.is.null)").order("created_at", { ascending: false }).limit(60);
     if (b.id) q = db.from("cobrancas").select("*").eq("id", b.id);
     const { data } = await q; let n = 0, pagas = 0;
     for (const cb of data || []) { try { const st = await sincronizar(cb, a.email, ip); n++; if (st === "pago") pagas++; } catch (_e) { /* segue as demais */ } }
@@ -165,8 +212,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
     const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
-    const a = await membroFinanceiro(req);
     const b = await req.json().catch(() => ({}));
+    const tk = req.headers.get("x-cron") || "";
+    let a: any;
+    if (tk.length > 20) {
+      const { data: ct } = await db.from("config").select("valor").eq("chave", "cron_token").maybeSingle();
+      if (!ct?.valor || ct.valor !== tk || b.acao !== "cobranca_sync") throw new Err("Não autorizado.", 401);
+      a = { email: "sistema (automático)", papel: "superadmin" };
+    } else a = await membroFinanceiro(req);
     const data = /^\d{4}-\d{2}-\d{2}$/.test(String(b.data || "")) && b.data <= hoje() ? String(b.data) : hoje();
     const forma = FORMAS.includes(b.forma) ? b.forma : "PIX";
     if (C[b.acao]) return json(await C[b.acao](a, b, ip));
