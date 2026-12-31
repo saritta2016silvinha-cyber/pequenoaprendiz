@@ -32,16 +32,20 @@ async function membroFinanceiro(req: Request) {
   if (!(a.papel === "superadmin" || a.papel === "admin" || a.permissoes?.financeiro)) throw new Err("Seu usuário não tem permissão para registrar pagamentos.", 403);
   return a;
 }
-async function asaas(path: string, body?: unknown) {
+async function asaasCfg() {
   const { data } = await db.from("config").select("chave,valor").in("chave", ["asaas_key", "asaas_env"]);
   const c: Record<string, string> = {}; (data || []).forEach((r: any) => (c[r.chave] = r.valor));
   if (!c.asaas_key) throw new Err("A chave do Asaas não está configurada.");
-  const base = c.asaas_env === "producao" ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3";
-  const r = await asaasFetch(base, c.asaas_key, path, "POST", body);
+  return { key: c.asaas_key, base: c.asaas_env === "producao" ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3" };
+}
+async function asaasReq(path: string, method = "POST", body?: unknown) {
+  const k = await asaasCfg();
+  const r = await asaasFetch(k.base, k.key, path, method, body);
   const t: any = await r.json().catch(() => ({}));
   if (!r.ok) throw new Err("Asaas: " + (t.errors?.map((e: any) => e.description).join("; ") || "erro " + r.status));
   return t;
 }
+async function asaas(path: string, body?: unknown) { return await asaasReq(path, "POST", body); }
 async function evento(contrato_id: string, tipo: string, detalhe: unknown, ip: string) { await db.from("eventos").insert({ contrato_id, tipo, detalhe, ip }); }
 
 async function pagar(p: any, data: string, forma: string, por: string, ip: string) {
@@ -54,6 +58,103 @@ async function pagar(p: any, data: string, forma: string, por: string, ip: strin
   return { ok: true, parcela: p.numero, valor: Number(p.valor) };
 }
 
+// ---------------- cobranças avulsas (PIX, boleto, cartão) ----------------
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const numBR = (v: unknown) => { let x = String(v ?? "").replace(/[^\d,.-]/g, ""); if (x.indexOf(",") >= 0) x = x.replace(/\./g, "").replace(",", "."); const n = parseFloat(x); return isNaN(n) ? 0 : n; };
+const dias = (a: string, b: string) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400_000);
+function calcular(b: any, base: number, vencOrig: string | null) {
+  const multaPct = Math.min(2, Math.max(0, numBR(b.multa_pct))), jurosPct = Math.min(1, Math.max(0, numBR(b.juros_pct)));
+  const atraso = vencOrig && b.encargos !== false ? Math.max(0, dias(vencOrig, hoje())) : 0;
+  const multa = atraso > 0 ? r2(base * multaPct / 100) : 0, juros = atraso > 0 ? r2(base * jurosPct / 100 / 30 * atraso) : 0;
+  let sub = r2(base + multa + juros);
+  const desconto = Math.min(sub - 1, Math.max(0, numBR(b.desconto)));
+  sub = r2(sub - desconto);
+  const forma = ["UNDEFINED", "PIX", "BOLETO", "CREDIT_CARD"].includes(b.forma) ? b.forma : "UNDEFINED";
+  const n = forma === "CREDIT_CARD" ? Math.min(12, Math.max(1, parseInt(b.parcelas) || 1)) : 1;
+  let total = sub;
+  if (n > 1 && b.repassar) { const i = Math.min(10, Math.max(0, numBR(b.taxa_cartao))) / 100; if (i > 0) total = r2(r2(sub * i / (1 - Math.pow(1 + i, -n))) * n); }
+  return { forma, n, multaPct, jurosPct, atraso, multa, juros, desconto, acrescimo: r2(total - sub), total };
+}
+async function clienteAsaas(b: any, c: any) {
+  if (c?.asaas_customer_id) return { id: c.asaas_customer_id, nome: c.dados?.c1_nome || c.responsavel, cpf: c.dados?.c1_cpf, tel: c.dados?.c1_tel, email: c.dados?.c1_email };
+  const d = c?.dados || {};
+  const nome = String(c ? (d.c1_nome || c.responsavel) : b.nome || "").trim(), cpf = String(c ? (d.c1_cpf || c.responsavel_cpf) : b.cpf || "").replace(/\D/g, "");
+  const tel = String(c ? d.c1_tel : b.tel || "").replace(/\D/g, ""), email = String(c ? d.c1_email : b.email || "").trim();
+  if (!nome) throw new Err("Informe o nome do cliente.");
+  if (cpf.length !== 11 && cpf.length !== 14) throw new Err("Informe o CPF (ou CNPJ) do cliente: o Asaas exige.");
+  let cust = (await asaasReq("/customers?cpfCnpj=" + cpf, "GET")).data?.[0];
+  if (!cust) cust = await asaas("/customers", { name: nome, cpfCnpj: cpf, email: email || undefined, mobilePhone: tel || undefined, externalReference: c?.codigo || undefined });
+  if (c) await db.from("contratos").update({ asaas_customer_id: cust.id }).eq("id", c.id);
+  return { id: cust.id, nome, cpf, tel, email };
+}
+const STATUS_PAGO = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
+async function sincronizar(cb: any, por: string, ip: string) {
+  if (!cb.asaas_id || cb.status === "cancelado" || cb.status === "pago") return cb.status;
+  const p = await asaasReq("/payments/" + cb.asaas_id, "GET");
+  let st = STATUS_PAGO.includes(p.status) ? "pago" : p.status === "OVERDUE" ? "vencido" : ["DELETED", "REFUNDED", "REFUND_REQUESTED"].includes(p.status) || p.deleted ? "cancelado" : "pendente";
+  if (st === cb.status) return st;
+  const upd: any = { status: st };
+  if (st === "pago") {
+    upd.pago_em = (p.paymentDate || p.clientPaymentDate || p.confirmedDate || hoje()).slice(0, 10); upd.forma_paga = p.billingType;
+    if (cb.parcela_id) {
+      const { data: pa } = await db.from("parcelas").select("*").eq("id", cb.parcela_id).maybeSingle();
+      if (pa && pa.status !== "pago") {
+        if (pa.asaas_payment_id && pa.asaas_payment_id !== cb.asaas_id) { try { await asaasReq("/payments/" + pa.asaas_payment_id, "DELETE"); } catch (_e) { /* cobrança antiga já tratada */ } }
+        const FM: Record<string, string> = { PIX: "PIX", BOLETO: "Boleto", CREDIT_CARD: "Cartão de crédito" };
+        await db.from("parcelas").update({ status: "pago", pago_em: upd.pago_em, forma_pgto: FM[p.billingType] || "PIX", obs: ((pa.obs || "") + " Paga pela cobrança avulsa (R$ " + Number(cb.valor_final).toFixed(2).replace(".", ",") + ")").trim() }).eq("id", pa.id);
+        await evento(pa.contrato_id, "pagamento_registrado", { parcela: pa.numero, valor: Number(cb.valor_final), forma: p.billingType, por: por + " (cobrança Asaas)" }, ip);
+      }
+    }
+  }
+  await db.from("cobrancas").update(upd).eq("id", cb.id);
+  return st;
+}
+const C: Record<string, (a: any, b: any, ip: string) => Promise<unknown>> = {
+  async cobranca_criar(a, b, ip) {
+    let c: any = null, pa: any = null;
+    if (b.contrato_id) { const r = await db.from("contratos").select("*").eq("id", b.contrato_id).maybeSingle(); c = r.data; if (!c) throw new Err("Contrato não encontrado."); }
+    if (b.parcela_id) {
+      const r = await db.from("parcelas").select("*").eq("id", b.parcela_id).maybeSingle(); pa = r.data;
+      if (!pa || (c && pa.contrato_id !== c.id)) throw new Err("Parcela não encontrada."); if (pa.status === "pago") throw new Err("Esta parcela já está paga.");
+      if (!c) { const r2c = await db.from("contratos").select("*").eq("id", pa.contrato_id).maybeSingle(); c = r2c.data; }
+    }
+    const base = pa ? Number(pa.valor) : numBR(b.valor);
+    if (!(base >= 5)) throw new Err("O valor mínimo de uma cobrança no Asaas é R$ 5,00.");
+    const desc = String(b.descricao || (pa ? "Parcela " + pa.numero + " do contrato " + c.codigo + " · aluno(a) " + c.aluno : "")).trim().slice(0, 400);
+    if (!desc) throw new Err("Informe a descrição da cobrança.");
+    let venc = /^\d{4}-\d{2}-\d{2}$/.test(String(b.vencimento || "")) ? String(b.vencimento) : hoje();
+    if (venc < hoje()) venc = hoje();
+    const k = calcular(b, base, pa ? pa.vencimento : null);
+    const cli = await clienteAsaas(b, c);
+    const extra = [k.multa ? "multa R$ " + k.multa.toFixed(2) : "", k.juros ? "juros de " + k.atraso + " dia(s) R$ " + k.juros.toFixed(2) : "", k.desconto ? "desconto R$ " + k.desconto.toFixed(2) : ""].filter(Boolean).join(", ");
+    const payload: any = { customer: cli.id, billingType: k.forma, dueDate: venc, description: (desc + (extra ? " (" + extra.replace(/\./g, ",") + ")" : "")).slice(0, 500), externalReference: c?.codigo || undefined };
+    if (k.forma !== "CREDIT_CARD") { payload.fine = { value: k.multaPct }; payload.interest = { value: k.jurosPct }; }
+    if (k.n > 1) { payload.installmentCount = k.n; payload.totalValue = k.total; } else payload.value = k.total;
+    const p = await asaas("/payments", payload);
+    const { data: cb, error } = await db.from("cobrancas").insert({ contrato_id: c?.id || null, parcela_id: pa?.id || null, cliente_nome: cli.nome, cliente_cpf: cli.cpf || null, cliente_tel: cli.tel || null, cliente_email: cli.email || null,
+      descricao: desc, forma: k.forma, parcelas_cartao: k.n, valor_original: base, multa: k.multa, juros: k.juros, acrescimo_cartao: k.acrescimo, desconto: k.desconto, valor_final: k.total, vencimento: venc,
+      multa_pct: k.multaPct, juros_pct: k.jurosPct, dias_atraso: k.atraso, asaas_id: p.id, asaas_installment: p.installment || null, link: p.invoiceUrl || p.bankSlipUrl || null, criado_por: a.email }).select("*").single();
+    if (error) throw new Err(error.message);
+    if (c) await evento(c.id, "cobranca_avulsa", { valor: k.total, forma: k.forma, parcela: pa?.numero || null, por: a.email }, ip);
+    return { ok: true, cobranca: cb };
+  },
+  async cobranca_sync(a, b, ip) {
+    let q = db.from("cobrancas").select("*").in("status", ["pendente", "vencido"]).not("asaas_id", "is", null).order("created_at", { ascending: false }).limit(60);
+    if (b.id) q = db.from("cobrancas").select("*").eq("id", b.id);
+    const { data } = await q; let n = 0, pagas = 0;
+    for (const cb of data || []) { try { const st = await sincronizar(cb, a.email, ip); n++; if (st === "pago") pagas++; } catch (_e) { /* segue as demais */ } }
+    return { ok: true, conferidas: n, pagas };
+  },
+  async cobranca_cancelar(a, b) {
+    if (!(a.papel === "superadmin" || a.papel === "admin")) throw new Err("Somente administradores cancelam cobranças.", 403);
+    const { data: cb } = await db.from("cobrancas").select("*").eq("id", b.id).maybeSingle();
+    if (!cb) throw new Err("Cobrança não encontrada."); if (cb.status === "pago") throw new Err("Esta cobrança já foi paga.");
+    try { await asaasReq(cb.asaas_installment ? "/installments/" + cb.asaas_installment : "/payments/" + cb.asaas_id, "DELETE"); } catch (e) { if (!/404|not found|removid/i.test(String(e))) throw e; }
+    await db.from("cobrancas").update({ status: "cancelado", obs: "Cancelada por " + a.email }).eq("id", cb.id);
+    return { ok: true };
+  },
+};
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
@@ -62,6 +163,7 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({}));
     const data = /^\d{4}-\d{2}-\d{2}$/.test(String(b.data || "")) && b.data <= hoje() ? String(b.data) : hoje();
     const forma = FORMAS.includes(b.forma) ? b.forma : "PIX";
+    if (C[b.acao]) return json(await C[b.acao](a, b, ip));
     if (b.acao === "parcela_pagar") {
       const { data: p } = await db.from("parcelas").select("*").eq("id", b.id).maybeSingle();
       if (!p) throw new Err("Parcela não encontrada.");

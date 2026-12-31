@@ -285,3 +285,12 @@ label.chk input{width:auto;margin:0}
 .st-fotos img{width:100%;height:120px;object-fit:cover;display:block}
 .st-fotos input{border:0;border-top:1px solid var(--borda);border-radius:0;font-size:12px}
 .st-fotos button{position:absolute;top:6px;right:6px}
+.seg2{display:inline-flex;border:1px solid var(--borda);border-radius:10px;overflow:hidden;margin-top:4px}
+.seg2 button{border:0;background:#fff;padding:8px 14px;font-weight:600;cursor:pointer;color:var(--cinza);border-right:1px solid var(--borda)}
+.seg2 button:last-child{border-right:0}
+.seg2 button.on{background:var(--roxo);color:#fff}
+.cb-mais{margin-top:10px}.cb-mais summary{cursor:pointer;font-weight:600;color:var(--roxo);font-size:13.5px}
+.cb-res{margin-top:12px}.cb-res table{width:100%;font-size:13.5px}.cb-res td{padding:3px 0}.cb-res td:last-child{text-align:right}
+.cb-res .tot td{font-weight:800;font-size:16px;border-top:1px solid var(--borda);padding-top:6px}
+.cb-item{border:1px solid var(--borda);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.cb-item .tx{flex:1;min-width:200px}.cb-item .tx b{display:block}.cb-item .vl{text-align:right;font-weight:800}
