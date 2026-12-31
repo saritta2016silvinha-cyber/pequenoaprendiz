@@ -294,3 +294,4 @@ label.chk input{width:auto;margin:0}
 .cb-res .tot td{font-weight:800;font-size:16px;border-top:1px solid var(--borda);padding-top:6px}
 .cb-item{border:1px solid var(--borda);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
 .cb-item .tx{flex:1;min-width:200px}.cb-item .tx b{display:block}.cb-item .vl{text-align:right;font-weight:800}
+label.chk{flex-wrap:nowrap}label.chk>span{flex:1;min-width:0}

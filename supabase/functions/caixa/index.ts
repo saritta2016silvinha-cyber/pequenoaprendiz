@@ -62,7 +62,13 @@ async function pagar(p: any, data: string, forma: string, por: string, ip: strin
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const numBR = (v: unknown) => { let x = String(v ?? "").replace(/[^\d,.-]/g, ""); if (x.indexOf(",") >= 0) x = x.replace(/\./g, "").replace(",", "."); const n = parseFloat(x); return isNaN(n) ? 0 : n; };
 const dias = (a: string, b: string) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400_000);
-function calcular(b: any, base: number, vencOrig: string | null) {
+async function taxasAsaas() {
+  const { data } = await db.from("config_publica").select("chave,valor").like("chave", "asaas_tx%");
+  const c: Record<string, number> = {}; (data || []).forEach((r: any) => (c[r.chave] = numBR(r.valor)));
+  return { t1: c.asaas_tx_1 ?? 2.99, t6: c.asaas_tx_6 ?? 3.49, t12: c.asaas_tx_12 ?? 3.99, fixa: c.asaas_tx_fixa ?? 0.49, antec: c.asaas_tx_antec ?? 0 };
+}
+function taxaCartao(tx: any, n: number) { const pct = n <= 1 ? tx.t1 : n <= 6 ? tx.t6 : tx.t12; const ant = tx.antec > 0 ? tx.antec * (n + 1) / 2 : 0; return { pct: Math.min(30, pct + ant), fixa: tx.fixa }; }
+function calcular(b: any, base: number, vencOrig: string | null, tx: any) {
   const multaPct = Math.min(2, Math.max(0, numBR(b.multa_pct))), jurosPct = Math.min(1, Math.max(0, numBR(b.juros_pct)));
   const atraso = vencOrig && b.encargos !== false ? Math.max(0, dias(vencOrig, hoje())) : 0;
   const multa = atraso > 0 ? r2(base * multaPct / 100) : 0, juros = atraso > 0 ? r2(base * jurosPct / 100 / 30 * atraso) : 0;
@@ -72,7 +78,7 @@ function calcular(b: any, base: number, vencOrig: string | null) {
   const forma = ["UNDEFINED", "PIX", "BOLETO", "CREDIT_CARD"].includes(b.forma) ? b.forma : "UNDEFINED";
   const n = forma === "CREDIT_CARD" ? Math.min(12, Math.max(1, parseInt(b.parcelas) || 1)) : 1;
   let total = sub;
-  if (n > 1 && b.repassar) { const i = Math.min(10, Math.max(0, numBR(b.taxa_cartao))) / 100; if (i > 0) total = r2(r2(sub * i / (1 - Math.pow(1 + i, -n))) * n); }
+  if (forma === "CREDIT_CARD" && b.repassar) { const t = taxaCartao(tx, n); total = Math.ceil(((sub + t.fixa) / (1 - t.pct / 100)) * 100) / 100; if (n > 1) total = r2(Math.ceil(total / n * 100) / 100 * n); }
   return { forma, n, multaPct, jurosPct, atraso, multa, juros, desconto, acrescimo: r2(total - sub), total };
 }
 async function clienteAsaas(b: any, c: any) {
@@ -124,7 +130,7 @@ const C: Record<string, (a: any, b: any, ip: string) => Promise<unknown>> = {
     if (!desc) throw new Err("Informe a descrição da cobrança.");
     let venc = /^\d{4}-\d{2}-\d{2}$/.test(String(b.vencimento || "")) ? String(b.vencimento) : hoje();
     if (venc < hoje()) venc = hoje();
-    const k = calcular(b, base, pa ? pa.vencimento : null);
+    const k = calcular(b, base, pa ? pa.vencimento : null, await taxasAsaas());
     const cli = await clienteAsaas(b, c);
     const extra = [k.multa ? "multa R$ " + k.multa.toFixed(2) : "", k.juros ? "juros de " + k.atraso + " dia(s) R$ " + k.juros.toFixed(2) : "", k.desconto ? "desconto R$ " + k.desconto.toFixed(2) : ""].filter(Boolean).join(", ");
     const payload: any = { customer: cli.id, billingType: k.forma, dueDate: venc, description: (desc + (extra ? " (" + extra.replace(/\./g, ",") + ")" : "")).slice(0, 500), externalReference: c?.codigo || undefined };

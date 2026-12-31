@@ -19,7 +19,8 @@ async function abrirCobrancas() {
   if (!q("#cb-venc").value) q("#cb-venc").value = addDias(hojeISO(), 3);
   if (!q("#cb-multa").value) q("#cb-multa").value = String(CFGP.cob_multa || "2").replace(".", ",");
   if (!q("#cb-juros").value) q("#cb-juros").value = String(CFGP.cob_juros || "1").replace(".", ",");
-  if (!q("#cb-taxa").value) q("#cb-taxa").value = String(CFGP.cob_juros_cartao || "2,99").replace(".", ",");
+  [["#tx-1", "asaas_tx_1", "2.99"], ["#tx-6", "asaas_tx_6", "3.49"], ["#tx-12", "asaas_tx_12", "3.99"], ["#tx-f", "asaas_tx_fixa", "0.49"], ["#tx-a", "asaas_tx_antec", "0"]].forEach(function (x) { if (!q(x[0]).value) q(x[0]).value = String(CFGP[x[1]] != null ? CFGP[x[1]] : x[2]).replace(".", ","); q(x[0]).disabled = !ME.full; });
+  q("#tx-salvar").hidden = !ME.full;
   if (!q("#cb-plano").options.length) q("#cb-plano").innerHTML = "<option value=''>Todos os planos: escolha um</option>" + CC.PACOTES.map(function (k, i) { return "<option value='" + i + "'>" + esc(k[0]) + " · " + esc(k[1]) + " · " + rs(k[2]) + "/mês · " + rs(k[3]) + "/ano</option>"; }).join("");
   if (!q("#cb-np").options.length) q("#cb-np").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (n) { return "<option value='" + n + "'>" + n + "x</option>"; }).join("");
   montarCliente(); await carregarCob();
@@ -48,7 +49,7 @@ function aplicarPlano() {
   var pre = (DB.pre || []).filter(function (x) { return x.id == q("#cb-pre").value; })[0]; if (!al && pre && CB.quem == "sem") al = pre.aluno || "";
   q("#cb-valor").value = brl(t == "mes" ? k[2] : k[3]);
   q("#cb-desc").value = (t == "mes" ? "Mensalidade" : "Pacote anual 2027") + " · plano " + k[0] + " (" + k[1] + " por semana)" + (al ? " · aluno(a) " + al : "");
-  if (t == "ano12") { q("#cb-forma").value = "CREDIT_CARD"; q("#cb-np").value = "12"; q("#cb-rep").checked = false; }
+  if (t == "ano12") { q("#cb-forma").value = "CREDIT_CARD"; q("#cb-np").value = "12"; q("#cb-rep").checked = true; }
   calcCob();
 }
 q("#cb-plano").onchange = aplicarPlano; q("#cb-ptipo").onchange = aplicarPlano;
@@ -59,12 +60,12 @@ q("#cb-pre").onchange = function () {
   if (!q("#cb-desc").value) q("#cb-desc").value = "Matrícula 2027" + (p.aluno ? " · aluno(a) " + p.aluno : "");
 };
 q("#cb-oque").onclick = function (e) { var b = e.target.closest("[data-o]"); if (!b) return; CB.oque = b.dataset.o; montarCliente(); };
-["#cb-parc", "#cb-enc", "#cb-valor", "#cb-forma", "#cb-np", "#cb-taxa", "#cb-rep", "#cb-multa", "#cb-juros", "#cb-descv", "#cb-venc"].forEach(function (s) { q(s).addEventListener("input", calcCob); q(s).addEventListener("change", calcCob); });
+["#cb-parc", "#cb-enc", "#cb-valor", "#cb-forma", "#cb-np", "#tx-1", "#tx-6", "#tx-12", "#tx-f", "#tx-a", "#cb-rep", "#cb-multa", "#cb-juros", "#cb-descv", "#cb-venc"].forEach(function (s) { q(s).addEventListener("input", calcCob); q(s).addEventListener("change", calcCob); });
 function dadosCob() {
   var c = contratoSel(), parc = CB.oque == "parcela" && c ? DB.parcelas.filter(function (p) { return p.id == q("#cb-parc").value; })[0] : null;
   return {
     c: c, parc: parc, base: parc ? Number(parc.valor) : CC.num(q("#cb-valor").value), vencOrig: parc ? parc.vencimento : null, forma: q("#cb-forma").value,
-    n: q("#cb-forma").value == "CREDIT_CARD" ? +q("#cb-np").value : 1, repassar: q("#cb-rep").checked, taxa: CC.num(q("#cb-taxa").value),
+    n: q("#cb-forma").value == "CREDIT_CARD" ? +q("#cb-np").value : 1, repassar: q("#cb-rep").checked,
     multaPct: Math.min(2, Math.max(0, CC.num(q("#cb-multa").value))), jurosPct: Math.min(1, Math.max(0, CC.num(q("#cb-juros").value))), desconto: CC.num(q("#cb-descv").value), encargos: q("#cb-enc").checked
   };
 }
@@ -72,21 +73,27 @@ function calcularCob(d) {
   var at = d.vencOrig && d.encargos ? Math.max(0, diasEntre(d.vencOrig, hojeISO())) : 0;
   var multa = at > 0 ? r2c(d.base * d.multaPct / 100) : 0, juros = at > 0 ? r2c(d.base * d.jurosPct / 100 / 30 * at) : 0;
   var sub = r2c(d.base + multa + juros), desc = Math.min(Math.max(0, sub - 1), Math.max(0, d.desconto)); sub = r2c(sub - desc);
-  var total = sub, i = Math.min(10, Math.max(0, d.taxa)) / 100;
-  if (d.n > 1 && d.repassar && i > 0) total = r2c(r2c(sub * i / (1 - Math.pow(1 + i, -d.n))) * d.n);
+  var total = sub, t = taxaCartao(d.n);
+  if (d.forma == "CREDIT_CARD" && d.repassar) { total = Math.ceil(((sub + t.fixa) / (1 - t.pct / 100)) * 100) / 100; if (d.n > 1) total = r2c(Math.ceil(total / d.n * 100) / 100 * d.n); }
   return { atraso: at, multa: multa, juros: juros, desconto: desc, acrescimo: r2c(total - sub), total: total, parcela: r2c(total / d.n) };
+}
+function taxaCartao(n) {
+  var t1 = CC.num(q("#tx-1").value), t6 = CC.num(q("#tx-6").value), t12 = CC.num(q("#tx-12").value), fx = CC.num(q("#tx-f").value), an = CC.num(q("#tx-a").value);
+  var pct = n <= 1 ? t1 : n <= 6 ? t6 : t12; return { pct: Math.min(30, pct + (an > 0 ? an * (n + 1) / 2 : 0)), fixa: fx, base: pct, antec: an > 0 ? an * (n + 1) / 2 : 0 };
 }
 function calcCob() {
   var d = dadosCob(); q("#cb-cartao").hidden = d.forma != "CREDIT_CARD";
+  var tc = taxaCartao(d.n); q("#cb-txinfo").textContent = String(Math.round(tc.base * 100) / 100).replace(".", ",") + "% + R$ " + brl(tc.fixa) + (tc.antec ? " + antecipação " + String(Math.round(tc.antec * 100) / 100).replace(".", ",") + "%" : "");
   if (!(d.base > 0)) { q("#cb-res").innerHTML = "<p class='sub' style='margin:0'>Escolha o cliente e o que cobrar para ver o cálculo.</p>"; return; }
   var k = calcularCob(d), l = function (a, b, cls) { return "<tr" + (cls ? " class='" + cls + "'" : "") + "><td>" + a + "</td><td>" + b + "</td></tr>"; };
   q("#cb-res").innerHTML = "<table>" + l(d.parc ? "Valor da parcela " + d.parc.numero : "Valor", rs(d.base)) +
     (k.multa ? l("Multa de " + String(d.multaPct).replace(".", ",") + "%", rs(k.multa)) : "") + (k.juros ? l("Juros de " + String(d.jurosPct).replace(".", ",") + "% ao mês (" + k.atraso + " dia(s) de atraso)", rs(k.juros)) : "") +
-    (k.desconto ? l("Desconto", "− " + rs(k.desconto)) : "") + (k.acrescimo ? l("Juros do parcelamento no cartão (" + String(d.taxa).replace(".", ",") + "% a.m.)", rs(k.acrescimo)) : "") +
-    l("Total a cobrar", rs(k.total), "tot") + (d.n > 1 ? l("No cartão", d.n + "x de " + rs(k.parcela)) : "") + "</table>" +
+    (k.desconto ? l("Desconto", "− " + rs(k.desconto)) : "") + (k.acrescimo ? l("Taxas do Asaas repassadas ao cliente", rs(k.acrescimo)) : "") +
+    l("Total a cobrar", rs(k.total), "tot") + (d.n > 1 ? l("No cartão", d.n + "x de " + rs(k.parcela)) : "") +
+    (d.forma == "CREDIT_CARD" ? l("A escola recebe (líquido estimado)", rs(Math.max(0, k.total * (1 - tc.pct / 100) - tc.fixa))) : "") + "</table>" +
     (d.base < 5 ? "<p class='sub' style='color:#b03a2e;margin:6px 0 0'>O Asaas só aceita cobranças a partir de R$ 5,00.</p>" : "");
 }
-q("#cb-gerar").onclick = async function () {
+async function gerarCob(b, comWa, jan) {
   var d = dadosCob(), cli = CB.quem == "sem" ? "_outro" : q("#cb-cli").value;
   if (!cli) return toast("Escolha o aluno ou mude para Pessoa sem contrato.");
   if (CB.oque == "parcela" && d.c && !d.parc) return toast("Escolha a parcela.");
@@ -95,17 +102,29 @@ q("#cb-gerar").onclick = async function () {
   if (!CFG.asaas_key_ok) return toast("Configure a chave do Asaas em Configurações antes de gerar cobranças.");
   var k = calcularCob(d);
   if (!confirm("Gerar a cobrança de " + rs(k.total) + (d.n > 1 ? " (" + d.n + "x de " + rs(k.parcela) + " no cartão)" : "") + " por " + FORMA_COB[d.forma] + " no Asaas?")) return;
-  var b = this; b.disabled = true;
+  b.disabled = true;
   try {
     var r = await api("cobranca_criar", {
       contrato_id: d.c ? d.c.id : null, parcela_id: d.parc ? d.parc.id : null, valor: q("#cb-valor").value, descricao: CB.oque == "parcela" && d.c ? "" : q("#cb-desc").value.trim(),
       nome: q("#cb-nome").value.trim(), cpf: q("#cb-cpf").value, tel: q("#cb-tel").value, email: q("#cb-email").value.trim(),
-      forma: d.forma, parcelas: d.n, repassar: d.repassar, taxa_cartao: q("#cb-taxa").value, multa_pct: q("#cb-multa").value, juros_pct: q("#cb-juros").value, desconto: q("#cb-descv").value, encargos: d.encargos, vencimento: q("#cb-venc").value
+      forma: d.forma, parcelas: d.n, repassar: d.repassar, multa_pct: q("#cb-multa").value, juros_pct: q("#cb-juros").value, desconto: q("#cb-descv").value, encargos: d.encargos, vencimento: q("#cb-venc").value
     }, "caixa");
     if (Math.abs(Number(r.cobranca.valor_final) - k.total) > 0.01) toast("Atenção: o valor final calculado pelo servidor foi " + rs(r.cobranca.valor_final) + ".", 7000);
     q("#cb-valor").value = ""; q("#cb-desc").value = ""; q("#cb-descv").value = "";
     await carregarCob(); enviarCob(r.cobranca);
-  } catch (e) { erro(e); } finally { b.disabled = false; }
+    if (comWa) {
+      var t = dig(r.cobranca.cliente_tel || ""); if (t && t.length <= 11) t = "55" + t;
+      if (!t) toast("Este cliente não tem WhatsApp cadastrado. Escolha o contato no WhatsApp que vai abrir.", 7000);
+      var url = "https://api.whatsapp.com/send?" + (t ? "phone=" + t + "&" : "") + "text=" + encodeURIComponent(msgCob(r.cobranca));
+      if (jan && !jan.closed) jan.location.href = url; else window.open(url, "_blank");
+    }
+  } catch (e) { if (jan && !jan.closed) jan.close(); erro(e); } finally { b.disabled = false; }
+}
+q("#cb-gerar").onclick = function () { gerarCob(this, false); };
+q("#cb-gerar-wa").onclick = function () { gerarCob(this, true, null); };
+q("#tx-salvar").onclick = async function () {
+  var rows = [["#tx-1", "asaas_tx_1"], ["#tx-6", "asaas_tx_6"], ["#tx-12", "asaas_tx_12"], ["#tx-f", "asaas_tx_fixa"], ["#tx-a", "asaas_tx_antec"]].map(function (x) { return { chave: x[1], valor: String(CC.num(q(x[0]).value)) }; });
+  var r = await sb.from("config_publica").upsert(rows); if (r.error) return erro(r.error); rows.forEach(function (x) { CFGP[x.chave] = x.valor; }); toast("Taxas salvas. O servidor usa estes valores no cálculo.");
 };
 function msgCob(cb) {
   return "Olá, " + primeiroNome(cb.cliente_nome) + "! 😊\n\nSegue o link para pagamento referente a *" + cb.descricao + "*:\n" + cb.link + "\n\n*Valor:* " + rs(cb.valor_final) + (cb.parcelas_cartao > 1 ? " (" + cb.parcelas_cartao + "x de " + rs(cb.valor_final / cb.parcelas_cartao) + " no cartão)" : "") +
