@@ -235,7 +235,7 @@ q("#in-link").onclick = function () {
     var url = appUrl() + "/escola?ind=" + r.data, premio = CFGP.ind_premio_tipo == "pct" ? (CFGP.ind_premio || 0) + "% de uma parcela" : "R$ " + brl(CC.num(CFGP.ind_premio || 50));
     var msg = "Olá, " + primeiroNome(c.responsavel) + "! Que tal indicar o Espaço Pequeno Aprendiz para amigos e familiares? Envie este link: " + url + "\nQuem se matricular por ele ganha " + (CFGP.desc_indicacao || 5) + "% de desconto, e você ganha " + premio + " de desconto na sua próxima parcela.";
     var tel = dig((c.dados || {}).c1_tel || c.responsavel_tel); if (tel && tel.length <= 11) tel = "55" + tel;
-    q("#il-res").innerHTML = "<div class='resumo' style='margin-top:10px'><b>Link pessoal:</b><br><span class='code'>" + esc(url) + "</span></div><div class='acoes' style='justify-content:flex-start'><button class='b3 sm' id='il-cop'>Copiar link</button>" + (tel ? "<a class='b1 sm' target='_blank' rel='noopener' href='https://wa.me/" + tel + "?text=" + encodeURIComponent(msg) + "'>Enviar para a família pelo WhatsApp</a>" : "") + "</div>";
+    q("#il-res").innerHTML = "<div class='resumo' style='margin-top:10px'><b>Link pessoal:</b><br><span class='code'>" + esc(url) + "</span></div><div class='acoes' style='justify-content:flex-start'><button class='b3 sm' id='il-cop'>Copiar link</button>" + (tel ? "<a class='b1 sm' target='_blank' rel='noopener' href='https://api.whatsapp.com/send?phone=" + tel + "&text=" + encodeURIComponent(msg) + "'>Enviar para a família pelo WhatsApp</a>" : "") + "</div>";
     q("#il-cop").onclick = function () { copiar(url); };
   };
 };

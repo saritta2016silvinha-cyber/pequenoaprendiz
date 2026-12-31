@@ -83,7 +83,7 @@ async function cardIndique() {
   var url = location.origin + "/escola?ind=" + I.codigo, premio = I.premio_tipo == "pct" ? I.premio + "% de uma parcela" : brl2(Number(String(I.premio).replace(",", ".")));
   var msg = "Conheça o Espaço Pequeno Aprendiz, reforço escolar em Betânia! Matriculando pelo meu link você ganha " + I.desc + "% de desconto: " + url;
   el.innerHTML = "<div class='pt-box' style='background:linear-gradient(135deg,#fff8e6,#fff);border-color:#f3dc9a'><h2>🎁 Indique e ganhe</h2><p class='sub' style='margin:0 0 10px'>Indique amigos e familiares. Quem se matricular pelo seu link ganha <b>" + esc(I.desc) + "% de desconto</b>, e você ganha <b>" + esc(premio) + "</b> de desconto na sua próxima parcela.</p>" +
-    "<a class='b1' style='display:block;text-align:center' target='_blank' rel='noopener' href='https://wa.me/?text=" + encodeURIComponent(msg) + "'>Compartilhar pelo WhatsApp</a><button class='b3' id='ind-cop' style='width:100%;margin-top:8px'>Copiar meu link</button>" +
+    "<a class='b1' style='display:block;text-align:center' target='_blank' rel='noopener' href='https://api.whatsapp.com/send?text=" + encodeURIComponent(msg) + "'>Compartilhar pelo WhatsApp</a><button class='b3' id='ind-cop' style='width:100%;margin-top:8px'>Copiar meu link</button>" +
     (I.total ? "<p class='sub' style='margin:10px 0 0;text-align:center'>" + I.total + " indicação(ões) · " + I.convertidas + " matrícula(s) · " + brl2(I.ganhos) + " em descontos</p>" : "") + "</div>";
   q("#ind-cop").onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { toast("Link copiado."); }, function () { prompt("Copie o link:", url); }); };
 }
@@ -117,7 +117,7 @@ function pagar(id) {
   }
   if (p.link_pagamento) h += "<a class='b3' href='" + esc(p.link_pagamento) + "' target='_blank' rel='noopener' style='display:block;text-align:center;margin-top:8px'>Pagar com boleto ou cartão</a>";
   var msg = "Olá! Segue o comprovante da parcela " + p.numero + " (" + brl2(p.valor) + ") do contrato nº " + c.codigo + ", aluno(a) " + c.aluno + ".";
-  h += "<a class='b2' href='https://wa.me/" + WA_ESCOLA + "?text=" + encodeURIComponent(msg) + "' target='_blank' rel='noopener' style='display:block;text-align:center;margin-top:8px'>Enviar comprovante pelo WhatsApp</a><button class='b3' data-fx style='width:100%;margin-top:8px'>Fechar</button>";
+  h += "<a class='b2' href='https://api.whatsapp.com/send?phone=" + WA_ESCOLA + "&text=" + encodeURIComponent(msg) + "' target='_blank' rel='noopener' style='display:block;text-align:center;margin-top:8px'>Enviar comprovante pelo WhatsApp</a><button class='b3' data-fx style='width:100%;margin-top:8px'>Fechar</button>";
   if (!X.chave && !p.link_pagamento) h = h.replace("<a class='b2'", "<p class='sub'>A chave PIX ainda não foi cadastrada pela escola. Fale com a secretaria.</p><a class='b2'");
   modal(h);
   var cp = q("#px-cop"); if (cp) cp.onclick = function () { var t = q("#px-cod"); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function () { toast("Código PIX copiado. Cole no app do banco."); }, function () { t.select(); document.execCommand("copy"); toast("Código copiado."); }); };

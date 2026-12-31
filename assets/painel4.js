@@ -63,7 +63,7 @@ function mostrarCodigo(r, cpf, cod, tel) {
   abrirModal("<h3>Código de acesso gerado</h3><p class='sub'>" + esc(r.nome || "") + " · CPF " + cpfFmt(cpf) + "</p>" +
     "<div style='font-size:34px;font-weight:800;letter-spacing:6px;text-align:center;color:var(--roxo);background:#f3effa;border-radius:12px;padding:14px;margin:10px 0'>" + esc(cod) + "</div>" +
     "<div class='aviso'>Este código aparece só agora. Envie pelo WhatsApp do responsável registrado no contrato. Se perder, gere um novo.</div>" +
-    "<div class='acoes'><button class='b3' data-fechar>Fechar</button><button class='b3' id='pc-cop'>Copiar mensagem</button>" + (t ? "<a class='b1' target='_blank' rel='noopener' href='https://wa.me/" + t + "?text=" + encodeURIComponent(msg) + "'>Enviar pelo WhatsApp</a>" : "") + "</div>", true);
+    "<div class='acoes'><button class='b3' data-fechar>Fechar</button><button class='b3' id='pc-cop'>Copiar mensagem</button>" + (t ? "<a class='b1' target='_blank' rel='noopener' href='https://api.whatsapp.com/send?phone=" + t + "&text=" + encodeURIComponent(msg) + "'>Enviar pelo WhatsApp</a>" : "") + "</div>", true);
   q("#pc-cop").onclick = function () { copiar(msg); };
 }
 

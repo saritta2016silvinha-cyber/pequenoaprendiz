@@ -105,7 +105,7 @@ function assinaturaPad(canvas) {
 
 function logoSrc() { return window.MODELO ? MODELO.logo : location.origin + "/assets/logo.png"; }
 function dig(s) { return String(s || "").replace(/\D/g, ""); }
-function wa(tel, texto) { var d = dig(tel); if (d && d.length <= 11) d = "55" + d; window.open("https://wa.me/" + d + "?text=" + encodeURIComponent(texto), "_blank"); }
+function wa(tel, texto) { var d = dig(tel); if (d && d.length <= 11) d = "55" + d; window.open("https://api.whatsapp.com/send?phone=" + d + "&text=" + encodeURIComponent(texto), "_blank"); }
 function brl(n) { return Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function dmy(v) { if (!v) return ""; var p = String(v).slice(0, 10).split("-"); return p.length == 3 ? p[2] + "/" + p[1] + "/" + p[0] : v; }
 function hojeISO() { return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); }

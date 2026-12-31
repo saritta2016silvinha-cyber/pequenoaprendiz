@@ -84,7 +84,7 @@
         var box = q("#pix-box"); if (!box) return;
         if (!cfg || !cfg.chave) { box.innerHTML = "<p style='margin:0'>A escola vai enviar os dados de pagamento pelo WhatsApp (87) 98183-8377.</p>"; return; }
         var cod = pixPayload({ chave: cfg.chave, nome: cfg.nome, cidade: cfg.cidade, valor: valor, txid: C.codigo + "P1" });
-        var zap = "https://wa.me/5587981838377?text=" + encodeURIComponent("Olá! Segue o comprovante do PIX de R$ " + brl(valor) + " referente ao contrato nº " + C.codigo + " do(a) aluno(a) " + (C.aluno || "") + ".");
+        var zap = "https://api.whatsapp.com/send?phone=5587981838377&text=" + encodeURIComponent("Olá! Segue o comprovante do PIX de R$ " + brl(valor) + " referente ao contrato nº " + C.codigo + " do(a) aluno(a) " + (C.aluno || "") + ".");
         box.innerHTML = "<div class='pix'><img src='" + qrDataUrl(cod) + "' alt='QR code PIX'><div>" +
           "<ol class='pix-passos'><li>Abra o aplicativo do seu banco e entre em <b>Pix</b>.</li><li>Escolha <b>Pix copia e cola</b> e cole o código abaixo, ou <b>leia o QR code</b>.</li><li>Confira o valor de <b>R$ " + brl(valor) + "</b> e confirme.</li></ol>" +
           "<label>Pix copia e cola</label><textarea id='pix-cod' readonly rows='3' style='font-family:monospace;font-size:12px'>" + esc(cod) + "</textarea>" +

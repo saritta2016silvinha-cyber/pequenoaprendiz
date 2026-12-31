@@ -11,7 +11,7 @@
     document.title = C.titulo + " · Reforço escolar";
     q("#es-nome").textContent = C.titulo; q("#es-slogan").textContent = C.slogan;
     var tel = String(C.whatsapp || "").replace(/\D/g, ""); if (tel.length <= 11) tel = "55" + tel;
-    q("#es-wa2").href = q("#es-wa").href = "https://wa.me/" + tel + "?text=" + encodeURIComponent("Olá! Vi o site e gostaria de saber mais sobre o reforço escolar.");
+    q("#es-wa2").href = q("#es-wa").href = "https://api.whatsapp.com/send?phone=" + tel + "&text=" + encodeURIComponent("Olá! Vi o site e gostaria de saber mais sobre o reforço escolar.");
     if (D.vagas && D.vagas.encerradas) {
       document.querySelectorAll("[data-mat]").forEach(function (x) { x.removeAttribute("href"); x.classList.add("off"); x.textContent = "Vagas encerradas"; });
       var fm = q(".es-flut-mat"); if (fm) fm.style.display = "none";

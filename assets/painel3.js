@@ -249,7 +249,7 @@ async function carregarSeg() {
   q("#t-alertas").innerHTML = ALERTAS.map(function (a) {
     var d = a.detalhe || {}, msg = "Alerta do sistema Pequeno Aprendiz (" + dh(a.em) + "): " + a.titulo;
     return "<tr" + (a.lido ? "" : " style='font-weight:600'") + "><td style='white-space:nowrap'>" + dh(a.em) + "</td><td><span class='st " + (/senha|exclusao|fora|pix|novo_admin/.test(a.tipo) ? "venc" : "az") + "'>" + esc(TIPO_AL[a.tipo] || a.tipo) + "</span> " + esc(a.titulo) + "</td><td style='font-size:12px'>" + esc(d.por || "") + (d.ip ? "<span class='mini'>IP " + esc(d.ip) + "</span>" : "") + "</td>" +
-      "<td style='white-space:nowrap'><a class='b3 sm' target='_blank' rel='noopener' href='https://wa.me/?text=" + encodeURIComponent(msg) + "'>WhatsApp</a>" + (a.lido ? "" : " <button class='b3 sm' data-allido='" + a.id + "'>Lido</button>") + "</td></tr>";
+      "<td style='white-space:nowrap'><a class='b3 sm' target='_blank' rel='noopener' href='https://api.whatsapp.com/send?text=" + encodeURIComponent(msg) + "'>WhatsApp</a>" + (a.lido ? "" : " <button class='b3 sm' data-allido='" + a.id + "'>Lido</button>") + "</td></tr>";
   }).join("") || "<tr><td colspan='4' class='vazio'>Nenhum alerta. Tudo tranquilo.</td></tr>";
   q("#t-sessoes").innerHTML = SS.map(function (s) {
     return "<tr><td><b>" + esc(s.nome || s.email) + "</b><span class='mini'>" + esc(NOME_PAPEL[s.papel] || s.papel) + (s.aal == "aal2" ? " · com 2 etapas" : "") + "</span></td><td style='font-size:12px'>" + esc(aparelho(s.user_agent)) + "</td><td style='font-size:12px'>" + esc(s.ip || "") + "</td><td style='white-space:nowrap'>" + dh(s.inicio) + "</td><td>" + haQuanto(s.ultima) + "</td>" +
