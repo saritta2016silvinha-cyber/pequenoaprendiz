@@ -20,6 +20,7 @@ async function abrirCobrancas() {
   if (!q("#cb-multa").value) q("#cb-multa").value = String(CFGP.cob_multa || "2").replace(".", ",");
   if (!q("#cb-juros").value) q("#cb-juros").value = String(CFGP.cob_juros || "1").replace(".", ",");
   if (!q("#cb-taxa").value) q("#cb-taxa").value = String(CFGP.cob_juros_cartao || "2,99").replace(".", ",");
+  if (!q("#cb-plano").options.length) q("#cb-plano").innerHTML = "<option value=''>Todos os planos: escolha um</option>" + CC.PACOTES.map(function (k, i) { return "<option value='" + i + "'>" + esc(k[0]) + " · " + esc(k[1]) + " · " + rs(k[2]) + "/mês · " + rs(k[3]) + "/ano</option>"; }).join("");
   if (!q("#cb-np").options.length) q("#cb-np").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (n) { return "<option value='" + n + "'>" + n + "x</option>"; }).join("");
   montarCliente(); await carregarCob();
 }
@@ -41,6 +42,16 @@ function montarCliente() {
 }
 q("#cb-cli").onchange = function () { CB.oque = contratoSel() ? "parcela" : "avulso"; montarCliente(); };
 q("#cb-quem").onclick = function (e) { var b = e.target.closest("[data-q]"); if (!b) return; CB.quem = b.dataset.q; CB.oque = CB.quem == "sem" ? "avulso" : (contratoSel() ? "parcela" : "avulso"); montarCliente(); };
+function aplicarPlano() {
+  var i = q("#cb-plano").value; if (i === "") return;
+  var k = CC.PACOTES[+i], t = q("#cb-ptipo").value, nome = q("#cb-nome").value.trim(), c = contratoSel(), al = c ? c.aluno : "";
+  var pre = (DB.pre || []).filter(function (x) { return x.id == q("#cb-pre").value; })[0]; if (!al && pre && CB.quem == "sem") al = pre.aluno || "";
+  q("#cb-valor").value = brl(t == "mes" ? k[2] : k[3]);
+  q("#cb-desc").value = (t == "mes" ? "Mensalidade" : "Pacote anual 2027") + " · plano " + k[0] + " (" + k[1] + " por semana)" + (al ? " · aluno(a) " + al : "");
+  if (t == "ano12") { q("#cb-forma").value = "CREDIT_CARD"; q("#cb-np").value = "12"; q("#cb-rep").checked = false; }
+  calcCob();
+}
+q("#cb-plano").onchange = aplicarPlano; q("#cb-ptipo").onchange = aplicarPlano;
 q("#cb-pre").onchange = function () {
   var p = (DB.pre || []).filter(function (x) { return x.id == q("#cb-pre").value; })[0]; if (!p) return;
   var d = p.dados || {};
