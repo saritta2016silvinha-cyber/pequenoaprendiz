@@ -259,13 +259,13 @@ var SITE_CAMPOS = [["titulo", "Nome no topo", "Espaço Pequeno Aprendiz"], ["slo
   ["diferenciais", "Diferenciais (um por linha)", "Turmas pequenas e atenção individual\nDiário de aula e relatório de evolução para a família\nApoio nas tarefas e provas da escola\nPortal do responsável com parcelas, frequência e avisos", "area"],
   ["como", "Como funciona (um passo por linha)", "Faça a pré-matrícula pelo site\nA escola entra em contato e confirma a turma\nVocê recebe o contrato digital para assinar pelo celular\nAs aulas começam e você acompanha tudo pelo portal", "area"],
   ["whatsapp", "WhatsApp", "(87) 98183-8377"], ["email", "E-mail", "equipe.pequenoaprendiz@gmail.com"], ["endereco", "Endereço", "Sítio Marianos / Vila São Caetano, nº 88, Betânia/PE"],
-  ["instagram", "Instagram (opcional)", ""], ["atendimento", "Horário de atendimento", "Segunda a sexta"], ["mostrar_vagas", "Mostrar turmas e vagas", "1", "chk"], ["mostrar_pacotes", "Mostrar os preços no site (pacotes e valores)", "1", "chk"]];
+  ["instagram", "Instagram (opcional)", ""], ["atendimento", "Horário de atendimento", "Segunda a sexta"], ["mostrar_vagas", "Mostrar turmas e vagas", "1", "chk"], ["mostrar_pacotes", "Mostrar os planos no site", "1", "chk"], ["mostrar_precos", "Mostrar os valores dos planos (desmarque para exibir só as informações do plano)", "1", "chk"]];
 async function carregarSite() {
   var R = await Promise.all([seg(sb.from("site_conteudo").select("dados").eq("id", 1)), seg(sb.from("site_fotos").select("*").order("ordem")), seg(sb.from("depoimentos").select("*").order("ordem"))]);
   SITE = (R[0][0] || {}).dados || {}; SFOTOS = R[1]; SDEPS = R[2];
   q("#st-campos").innerHTML = SITE_CAMPOS.map(function (c) {
     var val = SITE[c[0]] != null ? SITE[c[0]] : c[2];
-    if (c[3] == "chk") return "<div><label class='chk'><input type='checkbox' data-sc='" + c[0] + "'" + (String(val) == "1" ? " checked" : "") + "> " + c[1] + "</label></div>";
+    if (c[3] == "chk") return "<div><label class='chk'><input type='checkbox' data-sc='" + c[0] + "'" + (String(val) == "1" ? " checked" : "") + "><span>" + c[1] + "</span></label></div>";
     return "<div" + (c[3] == "area" ? " style='grid-column:1/-1'" : "") + "><label>" + c[1] + "</label>" + (c[3] == "area" ? "<textarea rows='4' data-sc='" + c[0] + "'>" + esc(val) + "</textarea>" : "<input data-sc='" + c[0] + "' value='" + esc(val) + "'>") + "</div>";
   }).join("");
   renderFotos(); renderDeps();

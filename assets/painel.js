@@ -141,6 +141,7 @@ function mostrar(vw) {
   var x = VIEWS.filter(function (y) { return y[0] == vw; })[0];
   if (!x || !podeView(x)) vw = "painel", x = VIEWS[0];
   VIEW = vw;
+  try { if (location.hash.slice(1) != vw) history.replaceState(null, "", "#" + vw); } catch (e0) { }
   qa(".view").forEach(function (e) { e.classList.toggle("on", e.id == "v-" + vw); });
   qa("#nav [data-view]").forEach(function (b) { b.classList.toggle("on", b.dataset.view == vw); });
   q("#titulo").textContent = vw == "novo" && EDIT ? "Contrato nº " + EDIT.codigo : x[1];

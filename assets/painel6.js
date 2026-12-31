@@ -191,4 +191,4 @@ q("#cb-lista").addEventListener("click", async function (e) {
     if (b.dataset.cbcan) { if (!confirm("Cancelar esta cobrança? Ela também é removida do Asaas e o link deixa de funcionar.")) return; b.disabled = true; await api("cobranca_cancelar", { id: id }, "caixa"); toast("Cobrança cancelada."); return carregarCob(); }
   } catch (er) { b.disabled = false; erro(er); }
 });
-iniciar();
+

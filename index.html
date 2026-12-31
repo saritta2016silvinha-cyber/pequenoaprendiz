@@ -420,6 +420,23 @@
   <section><h2>Depoimentos<span class="dir"><button type="button" class="b3 sm" id="st-dep-novo">+ Depoimento</button></span></h2><p class="sub">Publique só depoimentos reais, com a autorização de quem escreveu. Sem depoimentos, a seção não aparece no site.</p><div id="st-deps"></div></section>
 </div>
 
+<!-- MENSAGENS EM MASSA -->
+<div class="view" id="v-massa">
+  <div class="g2s">
+    <section><h2>Nova mensagem</h2>
+      <label>Para quem</label><select id="ms-pub"><option value="todos">Todos os responsáveis com contrato</option><option value="horarios">Turmas / horários escolhidos</option><option value="inad">Só quem tem parcela em atraso</option><option value="contratos">Alunos escolhidos</option></select>
+      <div id="ms-lista" class="perms" style="margin-top:8px;max-height:200px;overflow:auto" hidden></div>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="ms-c2"><span>Incluir também o segundo responsável do contrato</span></label>
+      <label style="margin-top:10px">Mensagem</label><textarea id="ms-txt" rows="7" maxlength="2000" placeholder="Olá, {nome}! 💜&#10;&#10;Escreva aqui o recado para as famílias."></textarea>
+      <p class="sub" style="margin:4px 0 0">Use <b>{nome}</b> para o primeiro nome do responsável e <b>{aluno}</b> para o nome do aluno. Para negrito no WhatsApp, coloque o texto entre *asteriscos*.</p>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="ms-portal"><span>Adicionar no final o link do Portal do responsável</span></label>
+      <label style="margin-top:10px">Prévia</label><div class="resumo" id="ms-prev" style="white-space:pre-wrap;font-size:14px"></div>
+      <div class="acoes" style="justify-content:flex-start"><button type="button" class="b5" id="ms-ini">Iniciar envio pelo WhatsApp</button><button type="button" class="b3 sm" id="ms-vcf">Baixar contatos (.vcf)</button><button type="button" class="b3 sm" id="ms-cop">Copiar mensagem</button></div></section>
+    <section><h2>Destinatários<span class="dir" id="ms-n"></span></h2><div class="tw" style="max-height:520px;overflow:auto"><table class="ctl"><thead><tr><th></th><th>Responsável</th><th>Aluno(s)</th><th>WhatsApp</th></tr></thead><tbody id="t-ms"></tbody></table></div></section>
+  </div>
+  <section><h2>Envios anteriores</h2><div id="ms-hist"></div></section>
+</div>
+
 <!-- SAÚDE DO SISTEMA -->
 <div class="view" id="v-saude">
   <div class="tools"><span class="sub" id="sd-hora"></span><span class="esp"></span><button type="button" class="b3 sm" id="sd-atual">Atualizar</button></div>
@@ -576,5 +593,6 @@
 <script src="/assets/painel4.js"></script>
 <script src="/assets/painel5.js"></script>
 <script src="/assets/painel6.js"></script>
+<script src="/assets/painel7.js"></script>
 </body>
 </html>

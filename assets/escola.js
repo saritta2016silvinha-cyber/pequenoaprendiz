@@ -31,7 +31,10 @@
     } else q("#nav-turmas").style.display = "none";
     if (C.mostrar_pacotes == "1" && window.ContratoCore) {
       q("#pacotes").hidden = false;
-      q("#es-pacotes").innerHTML = ContratoCore.PACOTES.map(function (k) { return "<div><b>" + esc(k[0]) + "</b><span>" + esc(k[1]) + " por semana</span><strong>R$ " + brl(k[2]) + "</strong><span>por mês</span></div>"; }).join("");
+      var preco = C.mostrar_precos !== "0";
+      q("#es-pacotes").innerHTML = ContratoCore.PACOTES.map(function (k) { return "<div><b>" + esc(k[0]) + "</b><span>" + esc(k[1]) + " por semana</span>" + (preco ? "<strong>R$ " + brl(k[2]) + "</strong><span>por mês</span>" : "<span style='display:block;margin-top:8px;color:#3d2575;font-weight:600'>Pacote anual 2027</span>") + "</div>"; }).join("");
+      q("#pacotes h2").textContent = preco ? "Pacotes 2027" : "Planos 2027";
+      q("#pacotes .es-txt").textContent = preco ? "Valores mensais do pacote anual, pagos em até 12 parcelas." : "Consulte os valores e condições pelo WhatsApp ou na pré-matrícula.";
     }
     var dp = D.depoimentos || []; q("#depo").hidden = !dp.length;
     q("#es-deps").innerHTML = dp.map(function (d) { return "<blockquote>“" + esc(d.texto) + "”<cite>" + esc(d.nome) + (d.relacao ? ", " + esc(d.relacao) : "") + "</cite></blockquote>"; }).join("");
