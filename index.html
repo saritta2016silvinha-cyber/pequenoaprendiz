@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Pequeno Aprendiz · Gestão escolar</title>
 <link rel="icon" type="image/png" href="/assets/favicon.png">
-<link rel="stylesheet" href="/assets/app.css?v=1798734064">
+<link rel="stylesheet" href="/assets/app.css?v=1798734865">
 </head>
 <body>
 
@@ -393,9 +393,21 @@
 
 <!-- BANCO DE ATIVIDADES -->
 <div class="view" id="v-ativ">
-  <div class="tools"><select id="at-mat"><option value="">Todas as matérias</option></select><select id="at-hab"><option value="">Todas as habilidades</option></select><input id="at-busca" placeholder="Buscar atividade" style="max-width:220px"><span class="esp"></span><button type="button" class="b3 sm" id="at-aluno">Atividades para um aluno</button><button type="button" class="b1 sm" id="at-nova">+ Nova atividade</button></div>
-  <p class="sub">As atividades com o selo <b>Gera sozinha</b> criam exercícios novos a cada impressão, no nível escolhido. Todas saem com o logotipo do Espaço Pequeno Aprendiz.</p>
-  <div class="at-grade" id="at-cards"></div>
+  <div class="dv-top">
+    <div class="dv-novo"><button type="button" class="b1" id="dv-novo">+ Novo</button>
+      <div class="dv-menu" id="dv-nmenu" hidden><button type="button" data-nv="massa">⬆ Enviar atividades em massa</button><button type="button" data-nv="pasta">📁 Nova pasta</button><button type="button" data-nv="escrita">✏ Nova atividade escrita</button></div></div>
+    <div class="dv-busca"><input id="at-busca" placeholder="Pesquisar em todas as atividades"></div>
+    <span class="esp"></span>
+    <button type="button" class="b3 sm" id="at-aluno">Atividades para um aluno</button>
+    <div class="seg dv-vis"><button type="button" data-vis="grade" class="on" title="Grade">▦</button><button type="button" data-vis="lista" title="Lista">☰</button></div>
+  </div>
+  <div class="dv-trilha" id="dv-trilha"></div>
+  <div class="dv-area" id="dv-area">
+    <div id="dv-pastas"></div>
+    <div id="dv-arqs"></div>
+    <div class="dv-drop" id="dv-drop"><div><b>Solte os arquivos aqui</b><span>Imagens ou PDF. Cada arquivo vira uma atividade nesta pasta.</span></div></div>
+  </div>
+  <button type="button" id="at-nova" hidden></button>
 </div>
 
 <!-- INDICAÇÕES -->
@@ -583,16 +595,16 @@
 <script src="/vendor/supabase.js"></script>
 <script src="/vendor/jszip.min.js"></script>
 <script src="/vendor/qrcode.js"></script>
-<script src="/assets/modelo.js?v=1798734064"></script>
-<script src="/assets/core.js?v=1798734064"></script>
-<script src="/assets/common.js?v=1798734064"></script>
-<script src="/assets/painel.js?v=1798734064"></script>
-<script src="/assets/painel2.js?v=1798734064"></script>
-<script src="/assets/painel3.js?v=1798734064"></script>
-<script src="/assets/pedagogico.js?v=1798734064"></script>
-<script src="/assets/painel4.js?v=1798734064"></script>
-<script src="/assets/painel5.js?v=1798734064"></script>
-<script src="/assets/painel6.js?v=1798734064"></script>
-<script src="/assets/painel7.js?v=1798734064"></script>
+<script src="/assets/modelo.js?v=1798734865"></script>
+<script src="/assets/core.js?v=1798734865"></script>
+<script src="/assets/common.js?v=1798734865"></script>
+<script src="/assets/painel.js?v=1798734865"></script>
+<script src="/assets/painel2.js?v=1798734865"></script>
+<script src="/assets/painel3.js?v=1798734865"></script>
+<script src="/assets/pedagogico.js?v=1798734865"></script>
+<script src="/assets/painel4.js?v=1798734865"></script>
+<script src="/assets/painel5.js?v=1798734865"></script>
+<script src="/assets/painel6.js?v=1798734865"></script>
+<script src="/assets/painel7.js?v=1798734865"></script>
 </body>
 </html>

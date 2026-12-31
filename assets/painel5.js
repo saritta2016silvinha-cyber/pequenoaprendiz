@@ -103,7 +103,7 @@ async function abrirLeitura(cid) {
   box.onclick = function (e) {
     var b = e.target.closest("button"); if (!b) return;
     if (b.dataset.pger) imprimirGerada(b.dataset.pger, +b.dataset.nv, a.aluno, 1, true);
-    if (b.dataset.pcus) imprimirPropria(ATIV.filter(function (x) { return x.id == b.dataset.pcus; })[0], a.aluno);
+    if (b.dataset.pcus) ativFull(ATIV.filter(function (x) { return x.id == b.dataset.pcus; })[0]).then(function (x) { imprimirPropria(x, a.aluno); });
   };
   q("#lt-imp").onclick = function () {
     var corpo = "<p style='text-align:center;font-weight:bold;font-size:14pt;margin:0'>RELATÓRIO DE EVOLUÇÃO</p><p style='text-align:center;margin:2pt 0 10pt'>" + esc(a.aluno) + " · emitido em " + dmy(hojeISO()) + "</p>" + q("#lt-txt").innerHTML +
@@ -114,32 +114,257 @@ async function abrirLeitura(cid) {
 }
 
 // ===================== banco de atividades =====================
+// ===================== banco de atividades (estilo Drive) =====================
+var AT = { mat: "", pasta: null, vis: "grade" }, ATPAS = [];
+try { var _atv = JSON.parse(sessionStorage.getItem("pa_at") || "{}"); if (_atv.vis) AT = Object.assign(AT, _atv); } catch (e) { }
+var COR_MAT = ["#5b2d8e", "#1f8a55", "#2b6cb0", "#c0392b", "#b7791f", "#0f7d86", "#8e44ad", "#d35400", "#34495e"];
+function corMat(m) { var i = PED.MATERIAS.indexOf(m); return COR_MAT[(i < 0 ? 0 : i) % COR_MAT.length]; }
+function icPasta(c) { return "<svg width='26' height='22' viewBox='0 0 24 20'><path d='M2 3.5A1.5 1.5 0 0 1 3.5 2h5l2 2.2h10A1.5 1.5 0 0 1 22 5.7V16.5A1.5 1.5 0 0 1 20.5 18h-17A1.5 1.5 0 0 1 2 16.5z' fill='" + c + "'/></svg>"; }
+function materiasAt() { return PED.MATERIAS.filter(function (x) { return x != "Comportamento"; }); }
+function salvarAtEstado() { try { sessionStorage.setItem("pa_at", JSON.stringify(AT)); } catch (e) { } }
 async function carregarAtiv() {
-  ATIV = await seg(sb.from("atividades").select("*").order("created_at", { ascending: false }));
-  var m = q("#at-mat"), mv = m.value; m.innerHTML = "<option value=''>Todas as matérias</option>" + PED.MATERIAS.filter(function (x) { return x != "Comportamento"; }).map(function (x) { return "<option>" + x + "</option>"; }).join(""); m.value = mv;
-  montarFiltroHab(); renderAtiv();
+  var R = await Promise.all([seg(sb.from("atividades").select("id,created_at,titulo,materia,habilidade,nivel,serie,instrucoes,conteudo,ativo,pasta_id,capa,paginas,criado_por").order("titulo")), seg(sb.from("atividade_pastas").select("*").order("nome"))]);
+  ATIV = R[0]; ATPAS = R[1];
+  if (AT.pasta && !pastaAt(AT.pasta)) AT.pasta = null;
+  renderAtiv();
 }
-function montarFiltroHab() { var m = q("#at-mat").value, s = q("#at-hab"), v0 = s.value; s.innerHTML = "<option value=''>Todas as habilidades</option>" + PED.HAB.filter(function (h) { return (!m || h.materia == m) && h.materia != "Comportamento"; }).map(function (h) { return "<option value='" + h.id + "'>" + esc(h.nome) + "</option>"; }).join(""); s.value = v0; }
-q("#at-mat").onchange = function () { montarFiltroHab(); renderAtiv(); }; q("#at-hab").onchange = renderAtiv; q("#at-busca").oninput = renderAtiv;
-function listaAtiv() {
-  var m = q("#at-mat").value, h = q("#at-hab").value, b = q("#at-busca").value.toLowerCase(), L = [];
-  Object.keys(PED.GER).forEach(function (k) { var g = PED.GER[k]; L.push({ tipo: "g", id: k, titulo: g.titulo, materia: g.materia, habilidade: g.hab, instr: g.instr }); });
-  ATIV.filter(function (x) { return x.ativo; }).forEach(function (x) { L.push({ tipo: "c", id: x.id, titulo: x.titulo, materia: x.materia, habilidade: x.habilidade, instr: x.instrucoes, nivel: x.nivel, serie: x.serie, imgs: (x.imagens || []).length }); });
-  return L.filter(function (x) { return (!m || x.materia == m) && (!h || x.habilidade == h) && (!b || (x.titulo + " " + PED.hab(x.habilidade).nome).toLowerCase().indexOf(b) >= 0); });
-}
+function pastaAt(id) { return ATPAS.filter(function (p) { return p.id == id; })[0]; }
+function subpastas(mat, pai) { return ATPAS.filter(function (p) { return p.materia == mat && (p.parent_id || null) == (pai || null); }); }
+function descendentes(id) { var r = [id]; ATPAS.forEach(function (p) { if (p.parent_id == id) r = r.concat(descendentes(p.id)); }); return r; }
+function caminho(id) { var r = [], p = pastaAt(id); while (p) { r.unshift(p); p = pastaAt(p.parent_id); } return r; }
+function qtdPasta(id) { var ds = descendentes(id); return ATIV.filter(function (x) { return x.ativo && ds.indexOf(x.pasta_id) >= 0; }).length; }
+function geradas(mat) { return Object.keys(PED.GER).filter(function (k) { return PED.GER[k].materia == mat; }); }
+function itemG(k) { var g = PED.GER[k]; return { tipo: "g", id: k, titulo: g.titulo, materia: g.materia, habilidade: g.hab, instr: g.instr }; }
+function itemC(x) { return { tipo: "c", id: x.id, titulo: x.titulo, materia: x.materia, habilidade: x.habilidade, instr: x.instrucoes, nivel: x.nivel, serie: x.serie, capa: x.capa, pags: x.paginas, txt: x.conteudo, pasta: x.pasta_id }; }
+function ir(mat, pasta) { AT.mat = mat || ""; AT.pasta = pasta || null; q("#at-busca").value = ""; salvarAtEstado(); renderAtiv(); }
 function renderAtiv() {
-  var L = listaAtiv(), NV = { 1: "Fácil", 2: "Médio", 3: "Difícil" };
-  q("#at-cards").innerHTML = L.map(function (x) {
-    return "<div class='at-card'><div class='tags'><span>" + esc(x.materia) + "</span>" + (x.habilidade ? "<span>" + esc(PED.hab(x.habilidade).nome) + "</span>" : "") + (x.tipo == "g" ? "<span class='auto'>Gera sozinha</span>" : "<span>" + (NV[x.nivel] || "") + "</span>") + (x.serie ? "<span>" + esc(x.serie) + "</span>" : "") + "</div><h3>" + esc(x.titulo) + "</h3><span class='mini'>" + esc(x.instr || "") + (x.imgs ? " · " + x.imgs + " página(s)" : "") + "</span>" +
-      "<div class='acoes'>" + (x.tipo == "g" ? "<button class='b1 sm' data-ger='" + x.id + "'>Imprimir</button>" : "<button class='b1 sm' data-cus='" + x.id + "'>Imprimir</button><button class='b3 sm' data-cused='" + x.id + "'>Editar</button>") + "</div></div>";
-  }).join("") || "<section><p class='vazio'>Nenhuma atividade com esse filtro.</p></section>";
+  var area = q("#dv-area"); area.classList.toggle("dv-lista", AT.vis == "lista");
+  qa(".dv-vis button").forEach(function (b) { b.classList.toggle("on", b.dataset.vis == AT.vis); });
+  var busca = q("#at-busca").value.trim().toLowerCase(), tr = "<a data-ir='' class='" + (!AT.mat ? "at" : "") + "'>Banco de atividades</a>";
+  if (AT.mat) { tr += "<span class='sep'>›</span><a data-ir='" + esc(AT.mat) + "' class='" + (!AT.pasta ? "at" : "") + "'>" + esc(AT.mat) + "</a>"; }
+  if (AT.pasta == "_ger") tr += "<span class='sep'>›</span><a class='at'>⚡ Gera sozinha</a>";
+  else caminho(AT.pasta).forEach(function (p, i, L) { tr += "<span class='sep'>›</span><a data-ir='" + esc(AT.mat) + "' data-p='" + p.id + "' class='" + (i == L.length - 1 ? "at" : "") + "'>" + esc(p.nome) + "</a>"; });
+  q("#dv-trilha").innerHTML = busca ? "<a data-ir=''>Banco de atividades</a><span class='sep'>›</span><a class='at'>Resultados para “" + esc(busca) + "”</a>" : tr;
+  var pastas = [], arqs = [];
+  if (busca) {
+    arqs = Object.keys(PED.GER).map(itemG).concat(ATIV.filter(function (x) { return x.ativo; }).map(itemC)).filter(function (x) { return (x.titulo + " " + (x.habilidade ? PED.hab(x.habilidade).nome : "") + " " + x.materia + " " + (x.serie || "")).toLowerCase().indexOf(busca) >= 0; });
+  } else if (!AT.mat) {
+    pastas = materiasAt().map(function (m) { var n = ATIV.filter(function (x) { return x.ativo && x.materia == m; }).length + geradas(m).length; return { mat: m, nome: m, n: n, cor: corMat(m), fixa: 1 }; });
+  } else if (AT.pasta == "_ger") {
+    arqs = geradas(AT.mat).map(itemG);
+  } else {
+    if (!AT.pasta && geradas(AT.mat).length) pastas.push({ ger: 1, nome: "⚡ Gera sozinha", n: geradas(AT.mat).length, cor: "#1f8a55", fixa: 1 });
+    subpastas(AT.mat, AT.pasta).forEach(function (p) { pastas.push({ id: p.id, nome: p.nome, n: qtdPasta(p.id), cor: p.cor || corMat(AT.mat) }); });
+    arqs = ATIV.filter(function (x) { return x.ativo && x.materia == AT.mat && (x.pasta_id || null) == (AT.pasta || null); }).map(itemC);
+  }
+  q("#dv-pastas").innerHTML = pastas.length ? "<div class='dv-h'>Pastas</div><div class='dv-pastas'>" + pastas.map(function (p) {
+    var at = p.mat ? "data-pm='" + esc(p.mat) + "'" : p.ger ? "data-pg='1'" : "data-pp='" + p.id + "'";
+    return "<div class='dv-pasta' " + at + ">" + icPasta(p.cor) + "<div class='nm'><b title='" + esc(p.nome) + "'>" + esc(p.nome) + "</b><small>" + p.n + " atividade" + (p.n == 1 ? "" : "s") + "</small></div>" + (p.fixa ? "" : "<button type='button' class='dv-k' data-pk='" + p.id + "' title='Mais opções'>⋮</button>") + "</div>";
+  }).join("") + "</div>" : "";
+  var NV = { 1: "Fácil", 2: "Médio", 3: "Difícil" };
+  q("#dv-arqs").innerHTML = arqs.length ? "<div class='dv-h'>Atividades</div><div class='dv-arqs'>" + arqs.map(function (x) {
+    var th = x.tipo == "g" ? "<span class='ic'>⚡</span>" : x.capa ? "<img loading='lazy' src='" + x.capa + "'>" : x.txt ? "<div class='txt'>" + esc(String(x.txt).slice(0, 420)) + "</div>" : "<span class='ic'>📄</span>";
+    var ic = x.tipo == "g" ? "⚡" : x.pags ? "🖼" : "📝";
+    return "<div class='dv-arq' data-" + (x.tipo == "g" ? "ag" : "ac") + "='" + x.id + "'" + (x.tipo == "c" ? " draggable='true'" : "") + "><div class='cab'>" + ic + "<span title='" + esc(x.titulo) + "'>" + esc(x.titulo) + "</span><button type='button' class='dv-k' data-k" + x.tipo + "='" + x.id + "'>⋮</button></div><div class='th'>" + th + "</div>" +
+      "<div class='pe'>" + (busca || !AT.mat ? "<i>" + esc(x.materia) + "</i>" : "") + (x.habilidade ? "<i>" + esc(PED.hab(x.habilidade).nome) + "</i>" : "") + (x.tipo == "g" ? "<i class='auto'>Gera sozinha</i>" : (NV[x.nivel] ? "<i>" + NV[x.nivel] + "</i>" : "")) + (x.serie ? "<i>" + esc(x.serie) + "</i>" : "") + (x.pags ? "<i>" + x.pags + " pág.</i>" : "") + "</div></div>";
+  }).join("") + "</div>" : (pastas.length || !AT.mat ? "" : "<div class='dv-vazio'><b>Esta pasta está vazia</b>Arraste arquivos (imagens ou PDF) para cá ou use <b style='display:inline;font-size:inherit'>+ Novo › Enviar atividades em massa</b>.</div>");
 }
-q("#at-cards").addEventListener("click", function (e) {
-  var b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.ger) return opcoesGerada(b.dataset.ger);
-  if (b.dataset.cus) return opcoesPropria(ATIV.filter(function (x) { return x.id == b.dataset.cus; })[0]);
-  if (b.dataset.cused) return formAtividade(ATIV.filter(function (x) { return x.id == b.dataset.cused; })[0]);
+q("#at-busca").oninput = renderAtiv;
+qa(".dv-vis button").forEach(function (b) { b.onclick = function () { AT.vis = b.dataset.vis; salvarAtEstado(); renderAtiv(); }; });
+q("#dv-trilha").addEventListener("click", function (e) { var a = e.target.closest("[data-ir]"); if (a) ir(a.dataset.ir, a.dataset.p); });
+q("#dv-novo").onclick = function (e) { e.stopPropagation(); q("#dv-nmenu").hidden = !q("#dv-nmenu").hidden; };
+document.addEventListener("click", function () { var m = q("#dv-nmenu"); if (m) m.hidden = true; fecharCtx(); });
+q("#dv-nmenu").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-nv]"); if (!b) return; q("#dv-nmenu").hidden = true;
+  if (b.dataset.nv == "massa") abrirMassaAtiv();
+  if (b.dataset.nv == "pasta") novaPasta();
+  if (b.dataset.nv == "escrita") formAtividade(null);
 });
+function pastaReal() { return AT.pasta && AT.pasta != "_ger" ? AT.pasta : null; }
+function novaPasta(cb, mat, pai) {
+  mat = mat || AT.mat; pai = pai === undefined ? pastaReal() : pai;
+  abrirModal("<h3>Nova pasta</h3><div class='g'><div><label>Disciplina</label><select id='np-mat'>" + materiasAt().map(function (m) { return "<option" + (m == mat ? " selected" : "") + ">" + m + "</option>"; }).join("") + "</select></div><div><label>Nome da pasta</label><input id='np-nome' maxlength='80' placeholder='Ex.: 2º ano, Frações, Leitura'></div></div><div class='acoes'><button class='b3' data-fechar>Cancelar</button><button class='b1' id='np-ok'>Criar</button></div>", true);
+  if (mat && pai) q("#np-mat").disabled = true;
+  setTimeout(function () { q("#np-nome").focus(); }, 50);
+  q("#np-nome").onkeydown = function (e) { if (e.key == "Enter") q("#np-ok").click(); };
+  q("#np-ok").onclick = async function () {
+    var n = q("#np-nome").value.trim(); if (!n) return toast("Informe o nome da pasta.");
+    var m = q("#np-mat").value, rec = { materia: m, nome: n, parent_id: m == mat ? pai : null, criado_por: ME.email };
+    var r = await sb.from("atividade_pastas").insert(rec).select("*").single(); if (r.error) return erro(r.error);
+    ATPAS.push(r.data); fecharModal(); toast("Pasta criada."); if (cb) cb(r.data); else { if (!AT.mat) ir(m, null); else renderAtiv(); }
+  };
+}
+// abrir pastas e atividades
+q("#dv-area").addEventListener("click", function (e) {
+  var k = e.target.closest(".dv-k"); if (k) { e.stopPropagation(); return menuCtx(k, k.dataset); }
+  var p = e.target.closest(".dv-pasta"); if (p) { if (p.dataset.pm) return ir(p.dataset.pm); if (p.dataset.pg) return ir(AT.mat, "_ger"); return ir(AT.mat, p.dataset.pp); }
+  var a = e.target.closest(".dv-arq"); if (!a) return;
+  if (a.dataset.ag) return opcoesGerada(a.dataset.ag);
+  abrirPropria(a.dataset.ac);
+});
+q("#dv-area").addEventListener("contextmenu", function (e) {
+  var a = e.target.closest(".dv-arq,.dv-pasta[data-pp]"); if (!a) return; e.preventDefault();
+  var d = a.dataset.ac ? { kc: a.dataset.ac } : a.dataset.ag ? { kg: a.dataset.ag } : { pk: a.dataset.pp };
+  menuCtx({ getBoundingClientRect: function () { return { left: e.clientX, bottom: e.clientY, right: e.clientX }; } }, d);
+});
+function fecharCtx() { var m = q("#dv-ctx"); if (m) m.remove(); }
+function menuCtx(el, d) {
+  fecharCtx(); var r = el.getBoundingClientRect(), h = "";
+  if (d.kg) h = "<button data-c='gimp'>🖨 Imprimir / gerar</button>";
+  if (d.kc) h = "<button data-c='imp'>🖨 Imprimir</button><button data-c='ed'>✏ Editar</button><button data-c='mov'>📂 Mover para…</button><button data-c='dup'>⧉ Fazer uma cópia</button><hr><button data-c='del' style='color:#b03a2e'>🗑 Excluir</button>";
+  if (d.pk) h = "<button data-c='pab'>📂 Abrir</button><button data-c='pren'>✏ Renomear</button><button data-c='pmov'>↪ Mover para…</button><button data-c='psub'>📁 Nova subpasta</button><button data-c='penv'>⬆ Enviar atividades para esta pasta</button><hr><button data-c='pdel' style='color:#b03a2e'>🗑 Excluir pasta</button>";
+  var m = document.createElement("div"); m.id = "dv-ctx"; m.className = "dv-menu dv-ctx"; m.innerHTML = h; document.body.appendChild(m);
+  var x = Math.min(r.left, innerWidth - m.offsetWidth - 10), y = r.bottom + 4; if (y + m.offsetHeight > innerHeight - 10) y = Math.max(10, innerHeight - m.offsetHeight - 10);
+  m.style.left = x + "px"; m.style.top = y + "px";
+  m.onclick = async function (e) {
+    e.stopPropagation(); var b = e.target.closest("[data-c]"); if (!b) return; var c = b.dataset.c; fecharCtx();
+    var id = d.kc || d.pk, x0 = d.kc ? ATIV.filter(function (z) { return z.id == id; })[0] : null, p0 = d.pk ? pastaAt(id) : null;
+    if (c == "gimp") return opcoesGerada(d.kg);
+    if (c == "imp") return abrirPropria(id);
+    if (c == "ed") return formAtividade(await ativFull(x0));
+    if (c == "mov") return moverPara({ ativ: x0 });
+    if (c == "dup") { var f = await ativFull(x0), rec = {}; ["titulo", "materia", "habilidade", "nivel", "serie", "instrucoes", "conteudo", "imagens", "pasta_id", "capa", "paginas"].forEach(function (k) { rec[k] = f[k]; }); rec.titulo = "Cópia de " + rec.titulo; rec.criado_por = ME.email; var r1 = await sb.from("atividades").insert(rec); if (r1.error) return erro(r1.error); toast("Cópia criada."); return carregarAtiv(); }
+    if (c == "del") { if (!confirm("Excluir a atividade “" + x0.titulo + "”?")) return; var r2 = await sb.from("atividades").update({ ativo: false }).eq("id", id); if (r2.error) return erro(r2.error); toast("Atividade excluída."); return carregarAtiv(); }
+    if (c == "pab") return ir(p0.materia, id);
+    if (c == "pren") { var n = prompt("Novo nome da pasta:", p0.nome); if (!n || !n.trim()) return; var r3 = await sb.from("atividade_pastas").update({ nome: n.trim().slice(0, 80) }).eq("id", id); if (r3.error) return erro(r3.error); return carregarAtiv(); }
+    if (c == "pmov") return moverPara({ pasta: p0 });
+    if (c == "psub") return novaPasta(function () { renderAtiv(); }, p0.materia, id);
+    if (c == "penv") return abrirMassaAtiv(null, p0.materia, id);
+    if (c == "pdel") {
+      var n2 = qtdPasta(id); if (!confirm("Excluir a pasta “" + p0.nome + "” e as subpastas dela?" + (n2 ? "\n\nAs " + n2 + " atividade(s) que estão dentro NÃO são apagadas: voltam para a pasta principal de " + p0.materia + "." : ""))) return;
+      var r4 = await sb.from("atividade_pastas").delete().eq("id", id); if (r4.error) return erro(r4.error); toast("Pasta excluída."); return carregarAtiv();
+    }
+  };
+}
+function opcoesPastas(sel, excluir) {
+  var h = "";
+  materiasAt().forEach(function (m) {
+    h += "<option value='" + esc(m) + "|'" + (sel == m + "|" ? " selected" : "") + ">📚 " + esc(m) + "</option>";
+    (function rec(pai, nv) { subpastas(m, pai).forEach(function (p) { if (excluir && excluir.indexOf(p.id) >= 0) return; h += "<option value='" + esc(m) + "|" + p.id + "'" + (sel == m + "|" + p.id ? " selected" : "") + ">" + "\u00a0\u00a0\u00a0\u00a0".repeat(nv) + "📁 " + esc(p.nome) + "</option>"; rec(p.id, nv + 1); }); })(null, 1);
+  });
+  return h;
+}
+function moverPara(o) {
+  var nome = o.ativ ? o.ativ.titulo : o.pasta.nome, atual = o.ativ ? o.ativ.materia + "|" + (o.ativ.pasta_id || "") : o.pasta.materia + "|" + (o.pasta.parent_id || "");
+  abrirModal("<h3>Mover “" + esc(nome) + "”</h3><label>Para</label><select id='mv-dest' size='10' style='height:auto'>" + opcoesPastas(atual, o.pasta ? descendentes(o.pasta.id) : null) + "</select><div class='acoes'><button class='b3' data-fechar>Cancelar</button><button class='b1' id='mv-ok'>Mover aqui</button></div>", true);
+  q("#mv-ok").onclick = async function () {
+    var v = q("#mv-dest").value.split("|"), m = v[0], p = v[1] || null, r;
+    if (o.ativ) r = await sb.from("atividades").update({ materia: m, pasta_id: p }).eq("id", o.ativ.id);
+    else { r = await sb.from("atividade_pastas").update({ materia: m, parent_id: p }).eq("id", o.pasta.id); if (!r.error && m != o.pasta.materia) { var ds = descendentes(o.pasta.id); await sb.from("atividade_pastas").update({ materia: m }).in("id", ds); await sb.from("atividades").update({ materia: m }).in("pasta_id", ds); } }
+    if (r.error) return erro(r.error); fecharModal(); toast("Movido."); carregarAtiv();
+  };
+}
+async function ativFull(x) {
+  if (!x) return x; if (x.imagens) return x;
+  var r = await seg(sb.from("atividades").select("*").eq("id", x.id)); if (r[0]) Object.assign(x, r[0]); return x;
+}
+async function abrirPropria(id) { var x = ATIV.filter(function (z) { return z.id == id; })[0]; if (!x) return; opcoesPropria(await ativFull(x)); }
+// arrastar atividades para pastas
+q("#dv-area").addEventListener("dragstart", function (e) { var a = e.target.closest(".dv-arq[data-ac]"); if (!a) return; e.dataTransfer.setData("text/pa-ativ", a.dataset.ac); e.dataTransfer.effectAllowed = "move"; });
+q("#dv-area").addEventListener("dragover", function (e) {
+  var tipos = Array.prototype.slice.call(e.dataTransfer.types || []);
+  if (tipos.indexOf("text/pa-ativ") >= 0) { var p = e.target.closest(".dv-pasta[data-pp]"); qa(".dv-pasta.alvo").forEach(function (x) { if (x != p) x.classList.remove("alvo"); }); if (p) { e.preventDefault(); p.classList.add("alvo"); } return; }
+  if (tipos.indexOf("Files") >= 0 && AT.mat && AT.pasta != "_ger") { e.preventDefault(); q("#dv-area").classList.add("soltando"); }
+});
+q("#dv-area").addEventListener("dragleave", function (e) { if (!q("#dv-area").contains(e.relatedTarget)) { q("#dv-area").classList.remove("soltando"); qa(".dv-pasta.alvo").forEach(function (x) { x.classList.remove("alvo"); }); } });
+q("#dv-area").addEventListener("drop", async function (e) {
+  q("#dv-area").classList.remove("soltando"); qa(".dv-pasta.alvo").forEach(function (x) { x.classList.remove("alvo"); });
+  var id = e.dataTransfer.getData("text/pa-ativ");
+  if (id) { var p = e.target.closest(".dv-pasta[data-pp]"); if (!p) return; e.preventDefault(); var r = await sb.from("atividades").update({ pasta_id: p.dataset.pp, materia: AT.mat }).eq("id", id); if (r.error) return erro(r.error); toast("Atividade movida."); return carregarAtiv(); }
+  if (e.dataTransfer.files && e.dataTransfer.files.length && AT.mat && AT.pasta != "_ger") { e.preventDefault(); abrirMassaAtiv(e.dataTransfer.files); }
+});
+// ---------- envio em massa ----------
+var PDFJS = null;
+function carregarPdfJs() {
+  if (PDFJS) return Promise.resolve(PDFJS);
+  return new Promise(function (ok, falha) {
+    var s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    s.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; PDFJS = window.pdfjsLib; ok(PDFJS); };
+    s.onerror = function () { falha(new Error("Não foi possível carregar o leitor de PDF. Verifique a internet.")); }; document.head.appendChild(s);
+  });
+}
+async function pdfParaImagens(arq, max, lim) {
+  var lib = await carregarPdfJs(), doc = await lib.getDocument({ data: await arq.arrayBuffer() }).promise, out = [], n = Math.min(doc.numPages, lim);
+  for (var i = 1; i <= n; i++) {
+    var pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 }), esc0 = Math.min(2.5, max / Math.max(v0.width, v0.height)), vp = pg.getViewport({ scale: esc0 }), cv = document.createElement("canvas");
+    cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); var cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
+    await pg.render({ canvasContext: cx, viewport: vp }).promise; out.push(cv.toDataURL("image/jpeg", 0.82));
+  }
+  return { imgs: out, total: doc.numPages };
+}
+function miniatura(src, max) {
+  return new Promise(function (ok) { var im = new Image(); im.onload = function () { var e = Math.min(1, max / im.width), cv = document.createElement("canvas"); cv.width = Math.round(im.width * e); cv.height = Math.round(im.height * e); var cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height); ok(cv.toDataURL("image/jpeg", 0.7)); }; im.onerror = function () { ok(null); }; im.src = src; });
+}
+function tituloArquivo(n) { var t = String(n || "").replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : "Atividade"; }
+function abrirMassaAtiv(arquivos, mat, pasta, est) {
+  mat = mat || AT.mat || materiasAt()[0]; pasta = pasta === undefined ? pastaReal() : pasta;
+  abrirModal("<h3>Enviar atividades em massa</h3><p class='sub' style='margin-top:0'>Escolha a disciplina e a pasta, depois selecione ou arraste os arquivos. Aceita imagens (JPG, PNG) e PDF. Cada página sai com o logotipo do Espaço Pequeno Aprendiz.</p>" +
+    "<div class='g'><div style='grid-column:1/-1'><label>Salvar em</label><div style='display:flex;gap:6px'><select id='mz-dest' style='flex:1'>" + opcoesPastas(mat + "|" + (pasta || "")) + "</select><button type='button' class='b3 sm' id='mz-np' title='Nova pasta'>+ Pasta</button></div></div>" +
+    "<div><label>Habilidade</label><select id='mz-hab'></select></div><div><label>Nível</label><select id='mz-nv'><option value='1'>Fácil</option><option value='2' selected>Médio</option><option value='3'>Difícil</option></select></div>" +
+    "<div><label>Série / ano (opcional)</label><input id='mz-ser' maxlength='40' placeholder='Ex.: 2º ano'></div><div><label>Como salvar</label><select id='mz-modo'><option value='cada'>Cada arquivo vira uma atividade</option><option value='uma'>Juntar tudo em uma atividade</option></select></div>" +
+    "<div style='grid-column:1/-1' id='mz-unica' hidden><label>Título da atividade</label><input id='mz-tit' maxlength='120'></div></div>" +
+    "<div class='mz-zona' id='mz-zona' style='margin-top:12px'><b style='color:var(--roxo)'>Clique para escolher os arquivos</b> ou arraste para cá<br><span class='mini' style='display:inline'>Até 40 arquivos por vez · PDF até 30 páginas cada</span><input type='file' id='mz-arq' multiple accept='image/*,application/pdf' hidden></div>" +
+    "<div class='mz-lst' id='mz-lst'></div>" +
+    "<div class='acoes'><span class='mini' id='mz-info' style='margin-right:auto;align-self:center'></span><button class='b3' data-fechar>Cancelar</button><button class='b1' id='mz-ok' disabled>Salvar atividades</button></div>");
+  var habs = function () { var m = q("#mz-dest").value.split("|")[0]; q("#mz-hab").innerHTML = "<option value=''>Geral</option>" + PED.HAB.filter(function (h) { return h.materia == m; }).map(function (h) { return "<option value='" + h.id + "'>" + esc(h.nome) + "</option>"; }).join(""); };
+  q("#mz-dest").onchange = habs; habs();
+  var MZ = { F: est ? est.F : [] };
+  q("#mz-np").onclick = function () {
+    var v = q("#mz-dest").value.split("|"), salvo = { F: MZ.F, hab: q("#mz-hab").value, nv: q("#mz-nv").value, ser: q("#mz-ser").value, modo: q("#mz-modo").value, tit: q("#mz-tit").value };
+    novaPasta(function (p) { abrirMassaAtiv(null, p.materia, p.id, salvo); }, v[0], v[1] || null);
+  };
+  q("#mz-modo").onchange = function () { var u = this.value == "uma"; q("#mz-unica").hidden = !u; if (u && !q("#mz-tit").value && MZ.F[0]) q("#mz-tit").value = MZ.F[0].titulo; mostrar0(); };
+  var z = q("#mz-zona");
+  z.onclick = function () { q("#mz-arq").click(); };
+  z.ondragover = function (e) { e.preventDefault(); z.classList.add("on"); }; z.ondragleave = function () { z.classList.remove("on"); };
+  z.ondrop = function (e) { e.preventDefault(); e.stopPropagation(); z.classList.remove("on"); adicionar(e.dataTransfer.files); };
+  q("#mz-arq").onchange = function () { adicionar(this.files); this.value = ""; };
+  function mostrar0() {
+    var uma = q("#mz-modo").value == "uma", pr = MZ.F.filter(function (f) { return f.ok; }), pg = pr.reduce(function (s, f) { return s + f.imgs.length; }, 0);
+    q("#mz-lst").innerHTML = MZ.F.map(function (f, i) {
+      return "<div class='mz-it'>" + (f.capa ? "<img src='" + f.capa + "'>" : "<img>") + (uma ? "<span style='flex:1;font-size:13.5px'>" + esc(f.nome) + "</span>" : "<input data-mzt='" + i + "' value='" + esc(f.titulo) + "' maxlength='120'>") + "<small>" + (f.erro ? "<span style='color:#b03a2e'>" + esc(f.erro) + "</span>" : f.ok ? f.imgs.length + " pág." + (f.cortado ? " (de " + f.cortado + ")" : "") : "lendo…") + (f.salvo ? " <span class='st ok'>Salvo</span>" : "") + "</small><button type='button' class='dv-k' data-mzr='" + i + "' title='Remover'>×</button></div>";
+    }).join("");
+    q("#mz-info").textContent = MZ.F.length ? (uma ? "1 atividade com " + pg + " página(s)" : pr.length + " atividade(s), " + pg + " página(s)") : "";
+    q("#mz-ok").disabled = !pr.length || MZ.F.some(function (f) { return !f.ok && !f.erro; });
+  }
+  q("#mz-lst").addEventListener("input", function (e) { var i = e.target.dataset.mzt; if (i != null) MZ.F[+i].titulo = e.target.value; });
+  q("#mz-lst").addEventListener("click", function (e) { var b = e.target.closest("[data-mzr]"); if (b) { MZ.F.splice(+b.dataset.mzr, 1); mostrar0(); } });
+  async function adicionar(lista) {
+    var arr = Array.prototype.slice.call(lista || []).filter(function (f) { return /^image\//.test(f.type) || f.type == "application/pdf" || /\.pdf$/i.test(f.name); });
+    if (!arr.length) return toast("Escolha imagens ou arquivos PDF.");
+    if (MZ.F.length + arr.length > 40) { toast("Máximo de 40 arquivos por envio. Os primeiros foram adicionados."); arr = arr.slice(0, Math.max(0, 40 - MZ.F.length)); }
+    var novos = arr.map(function (a) { return { arq: a, nome: a.name, titulo: tituloArquivo(a.name), imgs: [], ok: false }; });
+    MZ.F = MZ.F.concat(novos); mostrar0();
+    for (var i = 0; i < novos.length; i++) {
+      var f = novos[i];
+      try {
+        if (/pdf/i.test(f.arq.type) || /\.pdf$/i.test(f.nome)) { var r = await pdfParaImagens(f.arq, 1600, 30); f.imgs = r.imgs; if (r.total > 30) f.cortado = r.total; }
+        else f.imgs = [await reduzirImagem(f.arq, 1600)];
+        if (!f.imgs.length) throw new Error("arquivo vazio");
+        f.capa = await miniatura(f.imgs[0], 320); f.ok = true;
+      } catch (er) { f.erro = "Não foi possível ler"; }
+      mostrar0();
+    }
+  }
+  q("#mz-ok").onclick = async function () {
+    var v = q("#mz-dest").value.split("|"), base = { materia: v[0], pasta_id: v[1] || null, habilidade: q("#mz-hab").value || null, nivel: +q("#mz-nv").value, serie: q("#mz-ser").value.trim() || null, criado_por: ME.email };
+    var ok = MZ.F.filter(function (f) { return f.ok && !f.salvo; }), bt = this; if (!ok.length) return;
+    bt.disabled = true; var feitos = 0, falhas = 0;
+    var lotes = q("#mz-modo").value == "uma" ? [{ titulo: (q("#mz-tit").value.trim() || ok[0].titulo), imgs: [].concat.apply([], ok.map(function (f) { return f.imgs; })), capa: ok[0].capa, fs: ok }] : ok.map(function (f) { return { titulo: f.titulo.trim() || tituloArquivo(f.nome), imgs: f.imgs, capa: f.capa, fs: [f] }; });
+    for (var i = 0; i < lotes.length; i++) {
+      var L = lotes[i]; bt.textContent = "Salvando " + (i + 1) + " de " + lotes.length + "…";
+      var r = await sb.from("atividades").insert(Object.assign({}, base, { titulo: L.titulo.slice(0, 120), imagens: L.imgs, capa: L.capa, paginas: L.imgs.length }));
+      if (r.error) { falhas++; L.fs.forEach(function (f) { f.erro = "Erro ao salvar"; f.ok = false; }); } else { feitos++; L.fs.forEach(function (f) { f.salvo = true; }); }
+      mostrar0();
+    }
+    bt.textContent = "Salvar atividades";
+    if (!falhas) { fecharModal(); toast(feitos + " atividade(s) salva(s) em " + v[0] + "."); AT.mat = v[0]; AT.pasta = v[1] || null; salvarAtEstado(); }
+    else toast(feitos + " salva(s), " + falhas + " com erro. Tente de novo as que falharam.", 7000);
+    carregarAtiv();
+  };
+  if (est) { q("#mz-hab").value = est.hab; q("#mz-nv").value = est.nv; q("#mz-ser").value = est.ser; q("#mz-modo").value = est.modo; q("#mz-tit").value = est.tit; q("#mz-unica").hidden = est.modo != "uma"; mostrar0(); }
+  if (arquivos) adicionar(arquivos);
+}
 function selAlunoHTML(id) { return "<select id='" + id + "'><option value=''>Sem nome (para preencher à mão)</option>" + DB.alunos.slice().sort(function (a, b) { return String(a.aluno).localeCompare(b.aluno); }).map(function (a) { return "<option>" + esc(a.aluno) + "</option>"; }).join("") + "</select>"; }
 function opcoesGerada(k, aluno, nv) {
   var g = PED.GER[k];
@@ -195,7 +420,8 @@ function formAtividade(x) {
   q("#fa-imgs").onclick = function (e) { var b = e.target.closest("[data-rmi]"); if (b) { imgs.splice(+b.dataset.rmi, 1); mostra(); } };
   q("#fa-img").onchange = async function () { for (var i = 0; i < this.files.length; i++) { try { imgs.push(await reduzirImagem(this.files[i], 1600)); } catch (e) { erro(e); } } this.value = ""; mostra(); };
   q("#fa-ok").onclick = async function () {
-    var rec = { titulo: q("#fa-tit").value.trim(), materia: q("#fa-mat").value, habilidade: q("#fa-hab").value || null, nivel: +q("#fa-nv").value, serie: q("#fa-ser").value.trim() || null, instrucoes: q("#fa-ins").value.trim() || null, conteudo: q("#fa-txt").value.trim() || null, imagens: imgs };
+    var rec = { titulo: q("#fa-tit").value.trim(), materia: q("#fa-mat").value, habilidade: q("#fa-hab").value || null, nivel: +q("#fa-nv").value, serie: q("#fa-ser").value.trim() || null, instrucoes: q("#fa-ins").value.trim() || null, conteudo: q("#fa-txt").value.trim() || null, imagens: imgs, paginas: imgs.length, capa: imgs.length ? await miniatura(imgs[0], 320) : null };
+    if (!x.id) { var _v = q("#fa-mat").value; rec.pasta_id = _v == AT.mat ? pastaReal() : null; }
     if (!rec.titulo) return toast("Informe o título."); if (!rec.conteudo && !imgs.length) return toast("Escreva o conteúdo ou anexe as páginas em imagem.");
     if (!x.id) rec.criado_por = ME.email;
     this.disabled = true; var r = x.id ? await sb.from("atividades").update(rec).eq("id", x.id) : await sb.from("atividades").insert(rec); this.disabled = false;
